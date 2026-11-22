@@ -1,14 +1,15 @@
---- Translates messages and formats numbers and dates for a locale.
+--- Translates messages and formats numbers, currencies, and dates for a locale.
 ---
---- A catalog maps keys to messages for one locale. `i18n.new` returns a
---- translator that holds catalogs, looks a key up through a chain of
---- locales such as `fr-CA`, `fr`, and the default, and formats the message
---- with the ICU MessageFormat syntax: arguments, `plural` with `offset` and
---- exact `=N` cases, `selectordinal`, `select`, nested messages, and
---- apostrophe quoting.
+--- A catalog maps keys to messages for one locale. The translator that
+--- `i18n.new` returns holds the catalogs of an application. It looks a key up
+--- in the locale, then in its parents, then in the default locale, so a key
+--- missing from `fr-CA` comes from `fr`. The message it finds is written in
+--- the ICU MessageFormat syntax, which covers arguments, `plural` with
+--- `offset` and exact `=N` cases, `selectordinal`, `select`, nested messages,
+--- and apostrophe quoting.
 ---
 --- The plural rules, the number symbols, and the names of months and days
---- come from CLDR 48. The bundled locales are `en`, `fr`, `de`, `es`, `it`,
+--- come from CLDR. The bundled locales are `en`, `fr`, `de`, `es`, `it`,
 --- `pt`, `nl`, `sv`, `pl`, `ru`, `uk`, `cs`, `ar`, `he`, `ja`, `zh`, `ko`,
 --- `tr`, and `hi`, with the regions `en-GB`, `en-IN`, `fr-CA`, `de-CH`,
 --- `es-MX`, `pt-PT`, and `ar-EG`. Plural rules also cover `da`, `nb`, `fi`,
@@ -16,7 +17,7 @@
 --- formats numbers and dates as `en` does.
 ---
 --- @package i18n
---- @version 0.1.0
+--- @version 1.0.0
 --- @lus 2.0
 --- @license 0BSD
 --- @repository https://github.com/lus-lang/atmos-i18n
@@ -34,8 +35,8 @@ end
 
 --- Returns true if `value` is an error object that this package raised.
 ---
---- The error object has a `message`. A message with invalid syntax and a
---- catalog file that cannot be read raise one.
+--- The error object has a `message`. The package raises one for a message
+--- with invalid syntax and for a catalog file that cannot be read.
 --- @param value any The value to test.
 --- @return boolean
 function M.iserror(value)
@@ -97,7 +98,7 @@ local function decimal_digits(x)
     end
     local text
     for precision = 14, 16 do
-        text = string.format("%." .. precision .. "e", x)
+        text = string.format(`%.$(precision)e`, x)
         if tonumber(text) == x then
             break
         end
@@ -340,7 +341,7 @@ local function category(locale, value, ordinal)
         operands.v = #fraction
         operands.f = tonumber(fraction) or 0
         operands.t = tonumber((fraction:gsub("0+$", ""))) or 0
-        operands.n = tonumber(whole .. "." .. (fraction == "" and "0" or fraction))
+        operands.n = tonumber(`$whole.$(fraction == "" and "0" or fraction)`)
     end
     for _, rule in ipairs(rules) do
         if rule[2](operands) then
@@ -981,12 +982,16 @@ local function group_digits(whole, data)
     if n < 3 + (data.min_group or 1) then
         return whole
     end
-    local parts = { whole:sub(n - 2) }
+    local parts, count = { whole:sub(n - 2) }, 1
     local step = data.indian and 2 or 3
     local last = n - 3
     while last > 0 do
-        table.insert(parts, 1, whole:sub(math.max(1, last - step + 1), last))
+        count = count + 1
+        parts[count] = whole:sub(math.max(1, last - step + 1), last)
         last = last - step
+    end
+    for i = 1, count // 2 do
+        parts[i], parts[count - i + 1] = parts[count - i + 1], parts[i]
     end
     return table.concat(parts, data.group)
 end
@@ -1106,18 +1111,18 @@ end
 
 local function check_number(n, name)
     if type(n) ~= "number" then
-        error("bad argument #2 to '" .. name .. "' (number expected, got " .. type(n) .. ")", 3)
+        error(`bad argument #2 to '$name' (number expected, got $(type(n)))`, 3)
     end
 end
 
 --- Formats a number with the symbols of a locale.
 ---
---- `i18n.number("fr", 1234.5)` is `1 234,5` with a narrow no-break space,
---- and `i18n.number("hi", 1234567)` is `12,34,567`. A number is rounded half
---- away from zero to at most three decimals by default.
+--- `i18n.number("fr", 1234.5)` is `1 234,5` with a narrow no-break space.
+--- `i18n.number("hi", 1234567)` is `12,34,567`. By default a number is
+--- rounded half away from zero to at most three decimals.
 --- @param locale string The locale.
 --- @param n number The number.
---- @param options table? `style` is `"decimal"` by default, `"percent"`, which multiplies by 100, or `"currency"`, which needs `currency`, an ISO 4217 code such as `"EUR"`. `decimals` fixes the number of decimals. `min_decimals` and `max_decimals` bound it. `grouping` set to `false` writes the digits without group separators. `symbol` replaces the currency symbol.
+--- @param options table? `style` is `"decimal"`, the default, `"percent"`, which multiplies the number by 100, or `"currency"`, which requires the option `currency`, an ISO 4217 code such as `"EUR"`. `decimals` fixes the number of decimals. `min_decimals` and `max_decimals` bound it. `grouping` set to `false` writes the digits without group separators. `symbol` replaces the currency symbol.
 --- @return string
 function M.number(locale, n, options)
     check_number(n, "number")
@@ -1127,8 +1132,8 @@ end
 --- Formats an amount of money with the symbol and the decimals of its currency.
 ---
 --- `i18n.currency("de", 1234.5, "EUR")` is `1.234,50 €`. The yen and the won
---- have no decimals. A currency without a symbol in the locale shows its
---- code.
+--- have no decimals. A currency that has no symbol in the locale is written
+--- as its code.
 --- @param locale string The locale.
 --- @param n number The amount.
 --- @param code string The ISO 4217 code of the currency.
@@ -1147,7 +1152,7 @@ function M.currency(locale, n, code, options)
     return format_number(data_of(canonical(locale)), n, merged)
 end
 
---- Formats a ratio as a percentage, so 0.25 reads as 25%.
+--- Formats a ratio as a percentage, so 0.25 becomes 25%.
 --- @param locale string The locale.
 --- @param n number The ratio.
 --- @param options table? The options of `i18n.number`.
@@ -1279,7 +1284,7 @@ local function zoned_of(value, zone)
         value = time.instant(math.floor(value))
     end
     if type(value) ~= "userdata" then
-        error("bad argument #2 to 'date' (instant, zoned value, or number expected, got " .. type(value) .. ")", 3)
+        error(`bad argument #2 to 'date' (instant, zoned value, or number expected, got $(type(value)))`, 3)
     end
     local ok, year = catch value.year
     if ok and year ~= nil then
@@ -1339,11 +1344,12 @@ end
 --- Formats a date, a time, or both with the names and the order of a locale.
 ---
 --- `i18n.date("fr", instant, "long")` is `2 juillet 2026`. The value is an
---- instant, which is read in UTC or in the `zone` option, a zoned value,
---- which keeps its own zone, or a number of Unix seconds.
+--- instant, a zoned value, or a number of Unix seconds. An instant and a
+--- number are shown in the `zone` option, UTC by default. A zoned value keeps
+--- its own zone unless the `zone` option names another.
 --- @param locale string The locale.
 --- @param value instant|zoned|number The moment to format.
---- @param options string|table? A string is the date style: `"full"`, `"long"`, `"medium"`, the default, or `"short"`. A table may hold `date`, a date style or `false` for no date, `time`, which is `"short"` for hours and minutes or `"medium"` for seconds too, `zone`, a zone or an offset in seconds, and `pattern`, a CLDR pattern such as `"EEEE d MMMM y, HH:mm"` built from the fields `y`, `M`, `d`, `E`, `H`, `h`, `m`, `s`, and `a`.
+--- @param options string|table? A string is the date style: `"full"`, `"long"`, `"medium"`, the default, or `"short"`. A table may hold the following fields. `date` is a date style, or `false` to leave the date out. `time` is `"short"` for hours and minutes or `"medium"` to add seconds. `zone` is a zone or an offset in seconds. `pattern` is a CLDR pattern such as `"EEEE d MMMM y, HH:mm"`, built from the fields `y`, `M`, `d`, `E`, `H`, `h`, `m`, `s`, and `a`.
 --- @return string
 function M.date(locale, value, options)
     return format_date(data_of(canonical(locale)), value, options)
@@ -1563,7 +1569,7 @@ local function render(parts, args, locale, data, pound, out)
             local value = args and args[part.name]
             local kind = part.kind
             if value == nil then
-                out[#out + 1] = "{" .. part.name .. "}"
+                out[#out + 1] = `{$(part.name)}`
             elseif kind == "arg" then
                 out[#out + 1] = type(value) == "number" and format_number(data, value) or tostring(value)
             elseif kind == "number" then
@@ -1598,17 +1604,17 @@ local message_count = 0
 
 --- Formats one message written in the ICU MessageFormat syntax.
 ---
---- `{name}` inserts an argument, and a number is formatted for the locale.
+--- `{name}` inserts an argument, formatting a number for the locale.
 --- `{n, number}`, `{n, number, integer}`, `{n, number, percent}`, and
 --- `{n, number, currency/EUR}` format a number. `{d, date, long}` and
 --- `{d, time, short}` format a moment with the styles of `i18n.date`.
---- `{n, plural, offset:1 =0 {...} one {...} other {...}}` picks a case by
---- an exact value or by the plural category of the number less the
---- offset, and `#` in the case is that number. `selectordinal` does the
---- same with the ordinal categories. `{g, select, a {...} other {...}}`
---- picks a case by text. A case holds a whole message, so arguments nest.
---- `''` is an apostrophe, and an apostrophe before `{` or `}` quotes the
---- text up to the next apostrophe.
+--- `{n, plural, offset:1 =0 {...} one {...} other {...}}` picks a case by an
+--- exact value or by the plural category of the number less the offset.
+--- Inside the case, `#` is that number. `selectordinal` does the same with
+--- the ordinal categories. `{g, select, a {...} other {...}}` picks a case by
+--- text. A case holds a whole message, so arguments nest. `''` is an
+--- apostrophe. An apostrophe before `{` or `}` quotes the text up to the next
+--- apostrophe.
 ---
 --- An argument that `args` lacks is left as `{name}`. Invalid syntax raises
 --- an error object whose message gives the position and the reason.
@@ -1656,15 +1662,15 @@ end
 ---
 --- The translator has these methods.
 ---
---- - `t:format(locale, key, args)` returns the message of `key`, formatted as `i18n.message` describes. The key is looked up in the catalog of the locale, then of each of its parents, so `fr-CA` falls back to `fr`, then in the default locale. A key that no catalog holds goes to the `missing` function, and the key itself is returned without one.
+--- - `t:format(locale, key, args)` returns the message of `key`, formatted as `i18n.message` describes. The key is looked up in the catalog of the locale, then in the catalog of each of its parents, so `fr-CA` falls back to `fr`, then in the default locale. For a key that no catalog holds, the result is that of the `missing` function, or the key itself when the translator has no `missing` function.
 --- - `t:has(locale, key)` returns true if the lookup of `t:format` finds a message.
 --- - `t:add(locale, messages)` merges messages into the catalog of a locale. A nested table defines keys joined by dots, so `{ cart = { empty = "..." } }` defines `cart.empty`.
 --- - `t:load(locale, path)` merges the messages of a file. A path that ends in `.json` holds a JSON object, which may be nested. Any other file holds one `key = value` per line, with `#` before a comment and `\n` for a line break in a value. Reading requires the `fs:read` permission. A file that cannot be read or parsed raises an error object.
 --- - `t:bind(locale)` returns a function `(key, args)` that formats in that locale.
 --- - `t:locales()` returns the sorted list of the locales that have a catalog.
 --- - `t:number`, `t:currency`, `t:percent`, `t:date`, and `t:plural` are the functions of this module.
---- - `t:humanize(locale)` returns a language table for the `with` function of the `humanize` package. Numbers follow the locale. The other texts are the messages `humanize.long.UNIT` and `humanize.short.UNIT`, which take the count `n`, `humanize.ago` and `humanize.in`, which take `text`, `humanize.ordinal`, which takes `n`, `humanize.now`, and `humanize.separator`. English fills in for a key that the catalogs lack.
---- @param options table? `default` is the locale of last resort, `"en"` by default. `catalogs` maps each locale to its messages, as `t:add` takes them. `missing` is a function `(locale, key)` whose result stands in for a missing message.
+--- - `t:humanize(locale)` returns a language table for the `with` function of the `humanize` package. Numbers follow the locale. The other texts are the messages `humanize.long.UNIT` and `humanize.short.UNIT`, which take the count `n`, `humanize.ago` and `humanize.in`, which take `text`, `humanize.ordinal`, which takes `n`, `humanize.now`, and `humanize.separator`. A key that the catalogs lack takes its English text.
+--- @param options table? `default` is the locale of last resort, `"en"` by default. `catalogs` maps each locale to its messages, as `t:add` takes them. `missing` is a function `(locale, key)` whose result `t:format` returns for a missing message.
 --- @return table
 function M.new(options)
     local self = setmetatable({
@@ -1685,7 +1691,7 @@ end
 function I18n:add(locale, messages)
     locale = canonical(locale)
     if type(messages) ~= "table" then
-        error("bad argument #2 to 'add' (table expected, got " .. type(messages) .. ")", 2)
+        error(`bad argument #2 to 'add' (table expected, got $(type(messages)))`, 2)
     end
     local catalog = self.catalogs[locale]
     if catalog == nil then
@@ -1700,6 +1706,10 @@ end
 
 local ESCAPES = { n = "\n", t = "\t", ["\\"] = "\\" }
 
+local function unescape(c)
+    return ESCAPES[c] or "\\" .. c
+end
+
 local function decode_flat(text, path)
     local messages = {}
     local number = 0
@@ -1711,7 +1721,7 @@ local function decode_flat(text, path)
             if key == nil then
                 fail(`$path:$number: expected 'key = value'`)
             end
-            messages[key] = value:gsub("\\(.)", function(c) return ESCAPES[c] or ("\\" .. c) end)
+            messages[key] = value:gsub("\\(.)", unescape)
         end
     end
     return messages

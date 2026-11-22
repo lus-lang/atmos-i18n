@@ -1,8 +1,7 @@
 local ROOT = string.match(TEST_DIR, "^(.*)[/\\][^/\\]*$")
 local PACKAGES = string.match(ROOT, "^(.*)[/\\][^/\\]*$")
 pledge("load", "fs")
-package.path = ROOT .. "/?.lus;" .. TEST_DIR .. "/?.lus;"
-    .. PACKAGES .. "/humanize/?.lus;" .. PACKAGES .. "/atmos-humanize/?.lus;" .. package.path
+package.path = `$ROOT/?.lus;$TEST_DIR/?.lus;$PACKAGES/humanize/?.lus;$PACKAGES/atmos-humanize/?.lus;$(package.path)`
 
 local i18n = require("i18n")
 -- The expected outputs of ICU, written by a script from the Intl API of Node.
@@ -165,7 +164,7 @@ end
 
 local function number_test()
     assert(i18n.number("en", 1234.5) == "1,234.5")
-    assert(i18n.number("fr", 1234.5) == "1" .. NNBSP .. "234,5")
+    assert(i18n.number("fr", 1234.5) == `1$(NNBSP)234,5`)
     assert(i18n.number("de", 1234.5) == "1.234,5")
     assert(i18n.number("hi", 1234567) == "12,34,567")
     assert(i18n.number("en-IN", 123456789) == "12,34,56,789")
@@ -201,16 +200,16 @@ end
 local function currency_test()
     assert(i18n.currency("en", 1234.5, "USD") == "$1,234.50")
     assert(i18n.currency("en", 1234.5, "usd") == "$1,234.50")
-    assert(i18n.currency("de", 1234.5, "EUR") == "1.234,50" .. NBSP .. "\u{20ac}")
-    assert(i18n.currency("fr", 9.99, "EUR") == "9,99" .. NBSP .. "\u{20ac}")
+    assert(i18n.currency("de", 1234.5, "EUR") == `1.234,50$NBSP` .. "\u{20ac}")
+    assert(i18n.currency("fr", 9.99, "EUR") == `9,99$NBSP` .. "\u{20ac}")
     assert(i18n.currency("ja", 1234.5, "JPY") == "\u{ffe5}1,235")
     assert(i18n.currency("ko", 1500, "KRW") == "\u{20a9}1,500")
-    assert(i18n.currency("nl", -5, "EUR") == "\u{20ac}" .. NBSP .. "-5,00")
+    assert(i18n.currency("nl", -5, "EUR") == "\u{20ac}" .. `$NBSP-5,00`)
     assert(i18n.currency("hi", 150000, "INR") == "\u{20b9}1,50,000.00")
-    assert(i18n.currency("pl", 12.5, "PLN") == "12,50" .. NBSP .. "z\u{142}")
-    assert(i18n.currency("en", 5, "CHF") == "CHF" .. NBSP .. "5.00")
-    assert(i18n.currency("en", 5, "XTS") == "XTS" .. NBSP .. "5.00")
-    assert(i18n.currency("en", 1.5, "KWD") == "KWD" .. NBSP .. "1.500")
+    assert(i18n.currency("pl", 12.5, "PLN") == `12,50$NBSP` .. "z\u{142}")
+    assert(i18n.currency("en", 5, "CHF") == `CHF$(NBSP)5.00`)
+    assert(i18n.currency("en", 5, "XTS") == `XTS$(NBSP)5.00`)
+    assert(i18n.currency("en", 1.5, "KWD") == `KWD$(NBSP)1.500`)
     assert(i18n.currency("en", 5, "EUR", { symbol = "EUR " }) == "EUR 5.00")
     assert(i18n.currency("en", 1234.5, "USD", { decimals = 0 }) == "$1,235")
     assert(i18n.number("en", 5, { style = "currency", currency = "GBP" }) == "\u{a3}5.00")
@@ -220,7 +219,7 @@ end
 local function percent_test()
     assert(i18n.percent("en", 0.25) == "25%")
     assert(i18n.percent("en", 1.5) == "150%")
-    assert(i18n.percent("de", 0.5) == "50" .. NBSP .. "%")
+    assert(i18n.percent("de", 0.5) == `50$NBSP%`)
     assert(i18n.percent("tr", 0.5) == "%50")
     assert(i18n.percent("en", 0.1234, { decimals = 1 }) == "12.3%")
     assert(i18n.percent("en", 12.345) == "1,235%")
@@ -289,7 +288,7 @@ local function message_formats_test()
     assert(i18n.message("en", "{n, number}", { n = 1234.5 }) == "1,234.5")
     assert(i18n.message("en", "{n, number, integer}", { n = 1234.5 }) == "1,235")
     assert(i18n.message("en", "{n, number, percent}", { n = 0.5 }) == "50%")
-    assert(i18n.message("fr", "{n, number, currency/EUR}", { n = 9.5 }) == "9,50" .. NBSP .. "\u{20ac}")
+    assert(i18n.message("fr", "{n, number, currency/EUR}", { n = 9.5 }) == `9,50$NBSP` .. "\u{20ac}")
     assert(i18n.message("en", "{n, number, ::currency/USD}", { n = 9.5 }) == "$9.50")
     assert(i18n.message("en", "On {d, date}", { d = A }) == "On Jul 2, 2026")
     assert(i18n.message("fr", "Le {d, date, long}", { d = A }) == "Le 2 juillet 2026")
@@ -413,7 +412,7 @@ local function format_test()
     assert(t:format("en", "cart", { n = 3 }) == "3 items")
     assert(t:format("fr", "cart", { n = 0 }) == "Votre panier est vide")
     assert(t:format("fr", "cart", { n = 1 }) == "1 article")
-    assert(t:format("fr", "cart", { n = 1234 }) == "1" .. NNBSP .. "234 articles")
+    assert(t:format("fr", "cart", { n = 1234 }) == `1$(NNBSP)234 articles`)
     assert(t:format("en", "menu.file.open") == "Open")
 end
 
@@ -440,8 +439,8 @@ local function missing_test()
     local strict = i18n.new({
         catalogs = { en = { a = "A" } },
         missing = function(locale, key)
-            seen[#seen + 1] = locale .. ":" .. key
-            return "[" .. key .. "]"
+            seen[#seen + 1] = `$locale:$key`
+            return `[$key]`
         end,
     })
     assert(strict:format("fr-CA", "b") == "[b]")
@@ -465,7 +464,7 @@ local function add_and_bind_test()
     assert(es("farewell") == "Bye")
     raises(function() t:add("en", "text") end, "table expected")
     -- The methods for numbers and dates are those of the module.
-    assert(t:number("fr", 1234.5) == "1" .. NNBSP .. "234,5")
+    assert(t:number("fr", 1234.5) == `1$(NNBSP)234,5`)
     assert(t:currency("en", 5, "USD") == "$5.00")
     assert(t:percent("en", 0.5) == "50%")
     assert(t:date("fr", A, "long") == "2 juillet 2026")
@@ -542,7 +541,7 @@ local function humanize_test()
     assert(fr.ago(A + time.days(2), A) == "dans 2 jours")
     assert(fr.ago(A, A) == "\u{e0} l'instant")
     assert(fr.ordinal(1) == "1er" and fr.ordinal(3) == "3e")
-    assert(fr.number(1234567.5) == "1" .. NNBSP .. "234" .. NNBSP .. "567,5")
+    assert(fr.number(1234567.5) == `1$(NNBSP)234$(NNBSP)567,5`)
     assert(fr.bytes(1536) == "1,5 KiB")
     assert(fr.duration(time.minutes(125), { long = true }) == "2 heures et 5 minutes")
     -- English fills in for the texts that the catalog lacks.

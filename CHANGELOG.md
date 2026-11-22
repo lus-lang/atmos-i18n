@@ -1,5 +1,5 @@
 # Changelog
 
-## 0.1.0
+## 1.0.0
 
-The first prototype of `i18n`, written against the Lus 2.0 runtime on the `rewrite` branch.
+Version 1.0.0 is the first release of `i18n`. It requires Lus 2.0.
