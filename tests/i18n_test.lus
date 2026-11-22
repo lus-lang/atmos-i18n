@@ -1,0 +1,554 @@
+local ROOT = string.match(TEST_DIR, "^(.*)[/\\][^/\\]*$")
+local PACKAGES = string.match(ROOT, "^(.*)[/\\][^/\\]*$")
+pledge("load", "fs")
+package.path = ROOT .. "/?.lus;" .. TEST_DIR .. "/?.lus;"
+    .. PACKAGES .. "/humanize/?.lus;" .. PACKAGES .. "/atmos-humanize/?.lus;" .. package.path
+
+local i18n = require("i18n")
+-- The expected outputs of ICU, written by a script from the Intl API of Node.
+local cldr = require("cldr")
+
+local NBSP, NNBSP = "\u{a0}", "\u{202f}"
+local A = time.instant(1782998100)
+local B = time.instant(1782983107)
+
+local function equal(actual, expected, label)
+    if actual ~= expected then
+        error(`$label: expected '$expected', got '$actual'`, 2)
+    end
+end
+
+-- CLDR -------------------------------------------------------------------------
+
+local function cldr_numbers_test()
+    for locale, expected in pairs(cldr.locales) do
+        local actual = {
+            i18n.number(locale, 1234567.891),
+            i18n.number(locale, -1234.5),
+            i18n.number(locale, 1234),
+            i18n.number(locale, 0.5),
+            i18n.number(locale, 12345.6789, { max_decimals = 2 }),
+            i18n.number(locale, 5, { decimals = 2 }),
+            i18n.percent(locale, 0.256),
+            i18n.percent(locale, -0.5),
+            i18n.percent(locale, 0.1234, { max_decimals = 1 }),
+            i18n.currency(locale, 1234.5, "EUR"),
+            i18n.currency(locale, -1234.5, "USD"),
+            i18n.currency(locale, 1234.5, "JPY"),
+            i18n.currency(locale, 0.5, "GBP"),
+            i18n.currency(locale, 1000000, "CHF"),
+            i18n.currency(locale, -3, "CNY"),
+            i18n.currency(locale, 1234567.5, "INR"),
+            i18n.number(locale, 1234567, { grouping = false }),
+        }
+        assert(#actual == #expected.numbers)
+        for index, text in ipairs(expected.numbers) do
+            equal(actual[index], text, `$locale number $index`)
+        end
+    end
+end
+
+local function cldr_dates_test()
+    for locale, expected in pairs(cldr.locales) do
+        local actual = {
+            i18n.date(locale, A, "full"),
+            i18n.date(locale, A, "long"),
+            i18n.date(locale, A, "medium"),
+            i18n.date(locale, A, "short"),
+            i18n.date(locale, A, { date = false, time = "short" }),
+            i18n.date(locale, A, { date = false, time = "medium" }),
+            i18n.date(locale, B, { date = false, time = "short" }),
+            i18n.date(locale, B, { date = false, time = "medium" }),
+            i18n.date(locale, B, { date = "full", time = "short" }),
+            i18n.date(locale, B, { date = "long", time = "short" }),
+            i18n.date(locale, B, { date = "medium", time = "short" }),
+            i18n.date(locale, B, { date = "short", time = "short" }),
+            i18n.date(locale, A, { date = "medium", time = "medium" }),
+        }
+        assert(#actual == #expected.dates)
+        for index, text in ipairs(expected.dates) do
+            equal(actual[index], text, `$locale date $index`)
+        end
+    end
+end
+
+local function cldr_month_names_test()
+    for locale, expected in pairs(cldr.locales) do
+        for month = 1, 12 do
+            local day = time.zoned({ year = 2026, month = month, day = 15 })
+            equal(i18n.date(locale, day, "long"), expected.months[month], `$locale month $month`)
+            equal(i18n.date(locale, day, "medium"), expected.months_medium[month], `$locale short month $month`)
+        end
+    end
+end
+
+local function cldr_day_names_test()
+    for locale, expected in pairs(cldr.locales) do
+        for index = 1, 7 do
+            local day = time.zoned({ year = 2026, month = 7, day = 4 + index })
+            equal(i18n.date(locale, day, "full"), expected.days[index], `$locale day $index`)
+        end
+    end
+end
+
+local NUMBERS = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    40, 50, 60, 70, 80, 90, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 120, 200,
+    300, 800, 1000, 1000000, 1500000, 2000000,
+}
+local DECIMALS = { 0.5, 1.5, 2.5, 0.1, 1.1, 10.5 }
+local LETTERS = { zero = "z", one = "o", two = "t", few = "f", many = "m", other = "x" }
+
+local function categories(locale, numbers, ordinal)
+    local out = {}
+    for index, n in ipairs(numbers) do
+        out[index] = LETTERS[i18n.plural(locale, n, ordinal)]
+    end
+    return table.concat(out)
+end
+
+local function cldr_cardinal_test()
+    for locale, expected in pairs(cldr.plurals) do
+        equal(categories(locale, NUMBERS, false), expected.cardinal, `$locale cardinal`)
+        equal(categories(locale, DECIMALS, false), expected.decimal, `$locale decimal`)
+    end
+end
+
+local function cldr_ordinal_test()
+    for locale, expected in pairs(cldr.plurals) do
+        equal(categories(locale, NUMBERS, true), expected.ordinal, `$locale ordinal`)
+    end
+end
+
+-- Plurals ----------------------------------------------------------------------
+
+local function plural_examples_test()
+    assert(i18n.plural("en", 1) == "one")
+    assert(i18n.plural("en", 2) == "other")
+    assert(i18n.plural("fr", 0) == "one")
+    assert(i18n.plural("fr", 1.5) == "one")
+    assert(i18n.plural("fr", 2) == "other")
+    assert(i18n.plural("fr", 1000000) == "many")
+    assert(i18n.plural("pl", 22) == "few")
+    assert(i18n.plural("pl", 25) == "many")
+    assert(i18n.plural("ru", 21) == "one")
+    assert(i18n.plural("ru", 11) == "many")
+    assert(i18n.plural("cs", 1.5) == "many")
+    assert(i18n.plural("ar", 0) == "zero")
+    assert(i18n.plural("ar", 2) == "two")
+    assert(i18n.plural("ar", 103) == "few")
+    assert(i18n.plural("he", 2) == "two")
+    assert(i18n.plural("ja", 1) == "other")
+    assert(i18n.plural("en", 22, true) == "two")
+    assert(i18n.plural("en", 113, true) == "other")
+end
+
+local function plural_operands_test()
+    -- A string keeps its trailing zeros, which count as decimals.
+    assert(i18n.plural("en", "1") == "one")
+    assert(i18n.plural("en", "1.0") == "other")
+    assert(i18n.plural("en", 1.0) == "one")
+    assert(i18n.plural("en", -1) == "one")
+    assert(i18n.plural("ru", "21.0") == "other")
+    assert(i18n.plural("en", "many") == "other")
+    assert(i18n.plural("en", 0 / 0) == "other")
+    -- A region and an unknown locale fall back.
+    assert(i18n.plural("pt", 0) == "one")
+    assert(i18n.plural("pt-PT", 0) == "other")
+    assert(i18n.plural("pt_br", 0) == "one")
+    assert(i18n.plural("fr-CA", 0) == "one")
+    assert(i18n.plural("tlh", 1) == "one")
+    assert(i18n.plural("tlh", 2) == "other")
+end
+
+-- Numbers ----------------------------------------------------------------------
+
+local function number_test()
+    assert(i18n.number("en", 1234.5) == "1,234.5")
+    assert(i18n.number("fr", 1234.5) == "1" .. NNBSP .. "234,5")
+    assert(i18n.number("de", 1234.5) == "1.234,5")
+    assert(i18n.number("hi", 1234567) == "12,34,567")
+    assert(i18n.number("en-IN", 123456789) == "12,34,56,789")
+    assert(i18n.number("es", 1234) == "1234")
+    assert(i18n.number("es", 12345) == "12.345")
+    assert(i18n.number("sv", -5) == "\u{2212}5")
+    assert(i18n.number("de-CH", 1234567.5) == "1'234'567.5")
+    assert(i18n.number("ar-EG", 2026) == "\u{662}\u{66c}\u{660}\u{662}\u{666}")
+    assert(i18n.number("xx", 1234.5) == "1,234.5")
+    raises(function() i18n.number("en", "12") end, "number expected")
+    raises(function() i18n.number("en", 1, { style = "words" }) end, "unknown number style 'words'")
+end
+
+local function number_rounding_test()
+    assert(i18n.number("en", 1.005, { decimals = 2 }) == "1.01")
+    assert(i18n.number("en", 2.5, { max_decimals = 0 }) == "3")
+    assert(i18n.number("en", -2.5, { max_decimals = 0 }) == "-3")
+    assert(i18n.number("en", 0.9999) == "1")
+    assert(i18n.number("en", 999.9996) == "1,000")
+    assert(i18n.number("en", 1 / 3) == "0.333")
+    assert(i18n.number("en", 1 / 3, { max_decimals = 6 }) == "0.333333")
+    assert(i18n.number("en", -0.0001) == "0")
+    assert(i18n.number("en", 3, { min_decimals = 1 }) == "3.0")
+    assert(i18n.number("en", 3.14159, { min_decimals = 1, max_decimals = 2 }) == "3.14")
+    assert(i18n.number("en", 1e21) == "1,000,000,000,000,000,000,000")
+    assert(i18n.number("en", 1.5e-7, { max_decimals = 8 }) == "0.00000015")
+    assert(i18n.number("en", math.maxinteger) == "9,223,372,036,854,775,807")
+    assert(i18n.number("en", math.huge) == "\u{221e}")
+    assert(i18n.number("en", -math.huge) == "-\u{221e}")
+    assert(i18n.number("en", 0 / 0) == "NaN")
+end
+
+local function currency_test()
+    assert(i18n.currency("en", 1234.5, "USD") == "$1,234.50")
+    assert(i18n.currency("en", 1234.5, "usd") == "$1,234.50")
+    assert(i18n.currency("de", 1234.5, "EUR") == "1.234,50" .. NBSP .. "\u{20ac}")
+    assert(i18n.currency("fr", 9.99, "EUR") == "9,99" .. NBSP .. "\u{20ac}")
+    assert(i18n.currency("ja", 1234.5, "JPY") == "\u{ffe5}1,235")
+    assert(i18n.currency("ko", 1500, "KRW") == "\u{20a9}1,500")
+    assert(i18n.currency("nl", -5, "EUR") == "\u{20ac}" .. NBSP .. "-5,00")
+    assert(i18n.currency("hi", 150000, "INR") == "\u{20b9}1,50,000.00")
+    assert(i18n.currency("pl", 12.5, "PLN") == "12,50" .. NBSP .. "z\u{142}")
+    assert(i18n.currency("en", 5, "CHF") == "CHF" .. NBSP .. "5.00")
+    assert(i18n.currency("en", 5, "XTS") == "XTS" .. NBSP .. "5.00")
+    assert(i18n.currency("en", 1.5, "KWD") == "KWD" .. NBSP .. "1.500")
+    assert(i18n.currency("en", 5, "EUR", { symbol = "EUR " }) == "EUR 5.00")
+    assert(i18n.currency("en", 1234.5, "USD", { decimals = 0 }) == "$1,235")
+    assert(i18n.number("en", 5, { style = "currency", currency = "GBP" }) == "\u{a3}5.00")
+    raises(function() i18n.number("en", 5, { style = "currency" }) end, "needs a currency code")
+end
+
+local function percent_test()
+    assert(i18n.percent("en", 0.25) == "25%")
+    assert(i18n.percent("en", 1.5) == "150%")
+    assert(i18n.percent("de", 0.5) == "50" .. NBSP .. "%")
+    assert(i18n.percent("tr", 0.5) == "%50")
+    assert(i18n.percent("en", 0.1234, { decimals = 1 }) == "12.3%")
+    assert(i18n.percent("en", 12.345) == "1,235%")
+end
+
+-- Dates ------------------------------------------------------------------------
+
+local function date_styles_test()
+    assert(i18n.date("en", A) == "Jul 2, 2026")
+    assert(i18n.date("en", A, "full") == "Thursday, July 2, 2026")
+    assert(i18n.date("fr", A, "long") == "2 juillet 2026")
+    assert(i18n.date("de", A, "full") == "Donnerstag, 2. Juli 2026")
+    assert(i18n.date("es", A, "long") == "2 de julio de 2026")
+    assert(i18n.date("ja", A, "long") == "2026\u{5e74}7\u{6708}2\u{65e5}")
+    assert(i18n.date("en", A, { time = "short" }) == "Jul 2, 2026, 1:15 PM")
+    assert(i18n.date("en", A, { date = "long", time = "short" }) == "July 2, 2026 at 1:15 PM")
+    assert(i18n.date("en", A, { date = false, time = "medium" }) == "1:15:00 PM")
+    assert(i18n.date("en", A, { date = false }) == "")
+    assert(i18n.date("xx-YY", A) == "Jul 2, 2026")
+    raises(function() i18n.date("en", A, "huge") end, "unknown date style 'huge'")
+    raises(function() i18n.date("en", A, { time = "long" }) end, "unknown time style 'long'")
+    raises(function() i18n.date("en", "today") end, "instant, zoned value, or number expected")
+end
+
+local function date_values_test()
+    -- An instant reads in UTC or in the zone option, and a zoned value keeps its zone.
+    local paris = time.zone("Europe/Paris")
+    assert(i18n.date("fr", A, { date = false, time = "short" }) == "13:15")
+    assert(i18n.date("fr", A, { date = false, time = "short", zone = paris }) == "15:15")
+    assert(i18n.date("fr", A, { date = false, time = "short", zone = -4 * 3600 }) == "09:15")
+    assert(i18n.date("fr", A:at(paris), { date = false, time = "short" }) == "15:15")
+    assert(i18n.date("fr", A:at(paris), { date = false, time = "short", zone = 0 }) == "13:15")
+    assert(i18n.date("en", 1782998100) == "Jul 2, 2026")
+    -- The zone decides the day.
+    local late = time.instant(1783033200)
+    assert(i18n.date("en", late, "short") == "7/2/26")
+    assert(i18n.date("en", late, { date = "short", zone = time.zone("Asia/Tokyo") }) == "7/3/26")
+end
+
+local function date_pattern_test()
+    assert(i18n.date("en", A, { pattern = "EEEE d MMMM y, HH:mm:ss" }) == "Thursday 2 July 2026, 13:15:00")
+    assert(i18n.date("fr", A, { pattern = "EEE d MMM yy" }) == "jeu. 2 juil. 26")
+    assert(i18n.date("en", B, { pattern = "hh:mm a 'on' dd/MM" }) == "09:05 AM on 02/07")
+    assert(i18n.date("en", A, { pattern = "h 'o''clock' a" }) == "1 o'clock PM")
+    assert(i18n.date("de", A, { pattern = "MMMM y" }) == "Juli 2026")
+    assert(i18n.date("en", time.zoned({ year = 2026, month = 1, day = 1 }), { pattern = "h a" }) == "12 AM")
+    assert(i18n.date("en", time.zoned({ year = 2026, month = 1, day = 1, hour = 12 }), { pattern = "h a" }) == "12 PM")
+    raises(function() i18n.date("en", A, { pattern = "QQQ" }) end, "unknown date field 'QQQ'")
+end
+
+-- Messages ---------------------------------------------------------------------
+
+local function message_arguments_test()
+    assert(i18n.message("en", "Hello") == "Hello")
+    assert(i18n.message("en", "Hello, {name}!", { name = "Ada" }) == "Hello, Ada!")
+    assert(i18n.message("en", "{ a } and {b}", { a = 1, b = true }) == "1 and true")
+    assert(i18n.message("en", "{1} then {2}", { "x", "y" }) == "x then y")
+    assert(i18n.message("en", "Total: {n}", { n = 1234.5 }) == "Total: 1,234.5")
+    assert(i18n.message("de", "Summe: {n}", { n = 1234.5 }) == "Summe: 1.234,5")
+    -- An argument without a value stays visible.
+    assert(i18n.message("en", "Hello, {name}!", {}) == "Hello, {name}!")
+    assert(i18n.message("en", "Hello, {name}!") == "Hello, {name}!")
+end
+
+local function message_formats_test()
+    assert(i18n.message("en", "{n, number}", { n = 1234.5 }) == "1,234.5")
+    assert(i18n.message("en", "{n, number, integer}", { n = 1234.5 }) == "1,235")
+    assert(i18n.message("en", "{n, number, percent}", { n = 0.5 }) == "50%")
+    assert(i18n.message("fr", "{n, number, currency/EUR}", { n = 9.5 }) == "9,50" .. NBSP .. "\u{20ac}")
+    assert(i18n.message("en", "{n, number, ::currency/USD}", { n = 9.5 }) == "$9.50")
+    assert(i18n.message("en", "On {d, date}", { d = A }) == "On Jul 2, 2026")
+    assert(i18n.message("fr", "Le {d, date, long}", { d = A }) == "Le 2 juillet 2026")
+    assert(i18n.message("en", "At {d, time}", { d = A }) == "At 1:15 PM")
+    assert(i18n.message("en", "At {d, time, medium}", { d = A }) == "At 1:15:00 PM")
+end
+
+local CART = "{n, plural, =0 {Your cart is empty} one {# item} other {# items}}"
+
+local function message_plural_test()
+    assert(i18n.message("en", CART, { n = 0 }) == "Your cart is empty")
+    assert(i18n.message("en", CART, { n = 1 }) == "1 item")
+    assert(i18n.message("en", CART, { n = 3 }) == "3 items")
+    assert(i18n.message("en", CART, { n = 1234 }) == "1,234 items")
+    assert(i18n.message("en", CART, { n = "2" }) == "2 items")
+    local russian = "{n, plural, one {# \u{444}\u{430}\u{439}\u{43b}} few {# \u{444}\u{430}\u{439}\u{43b}\u{430}} many {# \u{444}\u{430}\u{439}\u{43b}\u{43e}\u{432}} other {# \u{444}\u{430}\u{439}\u{43b}\u{430}}}"
+    assert(i18n.message("ru", russian, { n = 1 }) == "1 \u{444}\u{430}\u{439}\u{43b}")
+    assert(i18n.message("ru", russian, { n = 3 }) == "3 \u{444}\u{430}\u{439}\u{43b}\u{430}")
+    assert(i18n.message("ru", russian, { n = 5 }) == "5 \u{444}\u{430}\u{439}\u{43b}\u{43e}\u{432}")
+    assert(i18n.message("ru", russian, { n = 21 }) == "21 \u{444}\u{430}\u{439}\u{43b}")
+    assert(i18n.message("ru", russian, { n = 1.5 }) == "1,5 \u{444}\u{430}\u{439}\u{43b}\u{430}")
+    -- A category without a case uses the case other.
+    assert(i18n.message("ar", "{n, plural, one {a} other {b}}", { n = 0 }) == "b")
+    assert(i18n.message("en", "{n, plural, one {a} other {b}}", { n = "x" }) == "b")
+end
+
+local PARTY = "{n, plural, offset:1 =0 {Nobody came} =1 {{host} came alone} "
+    .. "one {{host} and one guest came} other {{host} and # guests came}}"
+
+local function message_offset_test()
+    assert(i18n.message("en", PARTY, { n = 0, host = "Ada" }) == "Nobody came")
+    assert(i18n.message("en", PARTY, { n = 1, host = "Ada" }) == "Ada came alone")
+    assert(i18n.message("en", PARTY, { n = 2, host = "Ada" }) == "Ada and one guest came")
+    assert(i18n.message("en", PARTY, { n = 5, host = "Ada" }) == "Ada and 4 guests came")
+end
+
+local function message_selectordinal_test()
+    local place = "You finished {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+    assert(i18n.message("en", place, { n = 1 }) == "You finished 1st")
+    assert(i18n.message("en", place, { n = 2 }) == "You finished 2nd")
+    assert(i18n.message("en", place, { n = 3 }) == "You finished 3rd")
+    assert(i18n.message("en", place, { n = 11 }) == "You finished 11th")
+    assert(i18n.message("en", place, { n = 102 }) == "You finished 102nd")
+    assert(i18n.message("fr", "{n, selectordinal, one {#er} other {#e}}", { n = 1 }) == "1er")
+    assert(i18n.message("fr", "{n, selectordinal, one {#er} other {#e}}", { n = 21 }) == "21e")
+end
+
+local function message_select_test()
+    local invite = "{gender, select, female {She} male {He} other {They}} sent {count, plural, one {an invite} other {# invites}}"
+    assert(i18n.message("en", invite, { gender = "female", count = 1 }) == "She sent an invite")
+    assert(i18n.message("en", invite, { gender = "male", count = 2 }) == "He sent 2 invites")
+    assert(i18n.message("en", invite, { gender = "x", count = 2 }) == "They sent 2 invites")
+    assert(i18n.message("en", "{ok, select, true {yes} other {no}}", { ok = true }) == "yes")
+end
+
+local function message_nesting_test()
+    local nested = "{g, select, female {{n, plural, one {her item} other {her # items}}} other {{n, plural, one {their item} other {their # items in {place}}}}}"
+    assert(i18n.message("en", nested, { g = "female", n = 1 }) == "her item")
+    assert(i18n.message("en", nested, { g = "female", n = 4 }) == "her 4 items")
+    assert(i18n.message("en", nested, { g = "x", n = 4, place = "the cart" }) == "their 4 items in the cart")
+    -- The number sign belongs to the nearest plural.
+    local inner = "{a, plural, other {# and {b, plural, other {#}} and #}}"
+    assert(i18n.message("en", inner, { a = 1, b = 2 }) == "1 and 2 and 1")
+    -- Outside a plural the number sign is text.
+    assert(i18n.message("en", "Issue #{n}", { n = 7 }) == "Issue #7")
+    assert(i18n.message("en", "{g, select, other {#1}}", { g = "x" }) == "#1")
+end
+
+local function message_apostrophe_test()
+    assert(i18n.message("en", "It's {name}'s turn", { name = "Ada" }) == "It's Ada's turn")
+    assert(i18n.message("en", "It''s here") == "It's here")
+    assert(i18n.message("en", "Use '{name}' as is", { name = "Ada" }) == "Use {name} as is")
+    assert(i18n.message("en", "'{'{name}'}'", { name = "Ada" }) == "{Ada}")
+    assert(i18n.message("en", "'{it''s}'") == "{it's}")
+    assert(i18n.message("en", "{n, plural, other {'#' is # of #}}", { n = 3 }) == "# is 3 of 3")
+    assert(i18n.message("en", "a '#' b") == "a '#' b")
+    assert(i18n.message("en", "l'{thing}", { thing = "eau" }) == "l{thing}")
+    assert(i18n.message("fr", "l''{thing}", { thing = "eau" }) == "l'eau")
+end
+
+local function message_errors_test()
+    local err = raises(function() i18n.message("en", "{n, plural, one {x}}", {}) end, "missing the case 'other'")
+    assert(i18n.iserror(err))
+    assert(err.message:find("at position", 1, true))
+    raises(function() i18n.message("en", "Hello {name", {}) end, "expected ',' or '}'")
+    raises(function() i18n.message("en", "Hello }", {}) end, "unexpected '}'")
+    raises(function() i18n.message("en", "{}", {}) end, "an argument needs a name")
+    raises(function() i18n.message("en", "{n, spellout}", {}) end, "unknown argument type 'spellout'")
+    raises(function() i18n.message("en", "{n, number, roman}", {}) end, "unknown number style 'roman'")
+    raises(function() i18n.message("en", "{n, plural, other {x}", {}) end, "missing '}'")
+    raises(function() i18n.message("en", "{n, select, other x}", {}) end, "a case needs a name and a message")
+    assert(not i18n.iserror("text"))
+end
+
+-- Catalogs ---------------------------------------------------------------------
+
+local function translator()
+    return i18n.new({
+        default = "en",
+        catalogs = {
+            en = {
+                hello = "Hello, {name}!",
+                cart = CART,
+                only_english = "English only",
+                menu = { file = { open = "Open", close = "Close" } },
+            },
+            fr = {
+                hello = "Bonjour, {name} !",
+                cart = "{n, plural, =0 {Votre panier est vide} one {# article} other {# articles}}",
+                color = "couleur",
+            },
+            ["fr-CA"] = { hello = "Allo, {name} !" },
+        },
+    })
+end
+
+local function format_test()
+    local t = translator()
+    assert(t:format("en", "hello", { name = "Ada" }) == "Hello, Ada!")
+    assert(t:format("fr", "hello", { name = "Ada" }) == "Bonjour, Ada !")
+    assert(t:format("en", "cart", { n = 3 }) == "3 items")
+    assert(t:format("fr", "cart", { n = 0 }) == "Votre panier est vide")
+    assert(t:format("fr", "cart", { n = 1 }) == "1 article")
+    assert(t:format("fr", "cart", { n = 1234 }) == "1" .. NNBSP .. "234 articles")
+    assert(t:format("en", "menu.file.open") == "Open")
+end
+
+local function fallback_test()
+    local t = translator()
+    assert(t:format("fr-CA", "hello", { name = "Ada" }) == "Allo, Ada !")
+    assert(t:format("fr-CA", "color") == "couleur")
+    assert(t:format("fr-CA", "only_english") == "English only")
+    assert(t:format("fr_ca", "color") == "couleur")
+    assert(t:format("FR-ca", "hello", { name = "Ada" }) == "Allo, Ada !")
+    assert(t:format("fr-BE", "hello", { name = "Ada" }) == "Bonjour, Ada !")
+    assert(t:format("de", "hello", { name = "Ada" }) == "Hello, Ada!")
+    assert(t:format("zh-Hant-TW", "hello", { name = "Ada" }) == "Hello, Ada!")
+    -- A message from a parent still follows the rules of the locale asked for.
+    assert(t:format("de", "cart", { n = 1234 }) == "1.234 items")
+    assert(t:has("fr-CA", "color") and t:has("fr-CA", "only_english"))
+    assert(not t:has("en", "color"))
+end
+
+local function missing_test()
+    local t = translator()
+    assert(t:format("en", "no.such.key") == "no.such.key")
+    local seen = {}
+    local strict = i18n.new({
+        catalogs = { en = { a = "A" } },
+        missing = function(locale, key)
+            seen[#seen + 1] = locale .. ":" .. key
+            return "[" .. key .. "]"
+        end,
+    })
+    assert(strict:format("fr-CA", "b") == "[b]")
+    assert(strict:format("en", "a") == "A")
+    assert(seen[1] == "fr-CA:b" and #seen == 1)
+    -- A message with invalid syntax fails when it is first used.
+    local broken = i18n.new({ catalogs = { en = { bad = "{n, plural, one {x}}" } } })
+    assert(i18n.iserror(raises(function() broken:format("en", "bad", { n = 1 }) end, "missing the case 'other'")))
+end
+
+local function add_and_bind_test()
+    local t = i18n.new({ default = "en" })
+    assert(t:format("en", "greeting") == "greeting")
+    t:add("en", { greeting = "Hi" }):add("es", { greeting = "Hola" })
+    t:add("en", { farewell = "Bye", greeting = "Hello" })
+    assert(t:format("en", "greeting") == "Hello")
+    assert(t:format("en", "farewell") == "Bye")
+    assert(same(t:locales(), { "en", "es" }))
+    local es = t:bind("es-MX")
+    assert(es("greeting") == "Hola")
+    assert(es("farewell") == "Bye")
+    raises(function() t:add("en", "text") end, "table expected")
+    -- The methods for numbers and dates are those of the module.
+    assert(t:number("fr", 1234.5) == "1" .. NNBSP .. "234,5")
+    assert(t:currency("en", 5, "USD") == "$5.00")
+    assert(t:percent("en", 0.5) == "50%")
+    assert(t:date("fr", A, "long") == "2 juillet 2026")
+    assert(t:plural("pl", 5) == "many")
+end
+
+local function write(path, text)
+    local file <close> = assert(io.open(path, "w"))
+    file:write(text)
+end
+
+local function load_json_test()
+    write("fr.json", [[{
+        "hello": "Bonjour, {name} !",
+        "cart": { "count": "{n, plural, one {# article} other {# articles}}", "empty": "Vide" }
+    }]])
+    local t = i18n.new({ default = "fr" })
+    t:load("fr", "fr.json")
+    assert(t:format("fr", "hello", { name = "Ada" }) == "Bonjour, Ada !")
+    assert(t:format("fr", "cart.count", { n = 2 }) == "2 articles")
+    assert(t:format("fr", "cart.empty") == "Vide")
+end
+
+local function load_flat_test()
+    write("de.properties", table.concat({
+        "# German messages",
+        "",
+        "hello = Hallo, {name}!",
+        "cart.count={n, plural, one {# Artikel} other {# Artikel}}",
+        "  spaced.key   =   two\\nlines  ",
+        "equals = a = b",
+    }, "\r\n"))
+    local t = i18n.new():load("de", "de.properties")
+    assert(t:format("de", "hello", { name = "Ada" }) == "Hallo, Ada!")
+    assert(t:format("de", "cart.count", { n = 1 }) == "1 Artikel")
+    assert(t:format("de", "spaced.key") == "two\nlines")
+    assert(t:format("de", "equals") == "a = b")
+end
+
+local function load_errors_test()
+    local t = i18n.new()
+    assert(i18n.iserror(raises(function() t:load("en", "absent.json") end, "cannot read catalog 'absent.json'")))
+    write("bad.json", "{ not json")
+    assert(i18n.iserror(raises(function() t:load("en", "bad.json") end, "invalid catalog 'bad.json'")))
+    write("list.json", "42")
+    raises(function() t:load("en", "list.json") end, "a JSON object is expected")
+    write("bad.properties", "hello = Hi\njust a line\n")
+    raises(function() t:load("en", "bad.properties") end, "bad.properties:2: expected 'key = value'")
+end
+
+local function humanize_test()
+    local humanize = require("humanize")
+    local t = i18n.new({
+        catalogs = {
+            fr = {
+                humanize = {
+                    long = {
+                        minute = "{n, plural, one {# minute} other {# minutes}}",
+                        hour = "{n, plural, one {# heure} other {# heures}}",
+                        day = "{n, plural, one {# jour} other {# jours}}",
+                    },
+                    ago = "il y a {text}",
+                    ["in"] = "dans {text}",
+                    now = "\u{e0} l'instant",
+                    ordinal = "{n, selectordinal, one {#er} other {#e}}",
+                    separator = " et ",
+                },
+            },
+        },
+    })
+    local fr = humanize.with(t:humanize("fr"))
+    assert(fr.ago(A - time.minutes(3), A) == "il y a 3 minutes")
+    assert(fr.ago(A - time.hours(1), A) == "il y a 1 heure")
+    assert(fr.ago(A + time.days(2), A) == "dans 2 jours")
+    assert(fr.ago(A, A) == "\u{e0} l'instant")
+    assert(fr.ordinal(1) == "1er" and fr.ordinal(3) == "3e")
+    assert(fr.number(1234567.5) == "1" .. NNBSP .. "234" .. NNBSP .. "567,5")
+    assert(fr.bytes(1536) == "1,5 KiB")
+    assert(fr.duration(time.minutes(125), { long = true }) == "2 heures et 5 minutes")
+    -- English fills in for the texts that the catalog lacks.
+    assert(fr.duration(time.minutes(125)) == "2h 5m")
+    assert(fr.ago(A - time.days(21), A) == "il y a 3 weeks")
+    local de = humanize.with(t:humanize("de"))
+    assert(de.ago(A - time.minutes(3), A) == "3 minutes ago")
+    assert(de.number(1234.5) == "1.234,5")
+end
