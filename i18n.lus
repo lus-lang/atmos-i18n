@@ -16,6 +16,26 @@
 --- `el`, `hu`, `ro`, `sk`, `bg`, `ca`, `id`, `th`, and `vi`. Any other locale
 --- formats numbers and dates as `en` does.
 ---
+--- The following example translates the item count of a shopping cart and
+--- formats a price and a date for several locales.
+---
+--- ```lus nocheck
+--- local i18n = require("https://atmosp.here/2.0/i18n.lus")
+---
+--- local t = i18n.new({
+---     default = "en",
+---     catalogs = {
+---         en = { cart = "{n, plural, =0 {Your cart is empty} one {# item} other {# items}}" },
+---         fr = { cart = "{n, plural, =0 {Votre panier est vide} one {# article} other {# articles}}" },
+---     },
+--- })
+---
+--- print(t:format("fr-CA", "cart", { n = 3 }))  --> 3 articles
+--- print(t:number("de", 1234.5))  --> 1.234,5
+--- print(t:currency("ja", 1234.5, "JPY"))  --> ￥1,235
+--- print(t:date("es", time.instant(1782998100), "long"))  --> 2 de julio de 2026
+--- ```
+---
 --- @package i18n
 --- @version 1.0.0
 --- @lus 2.0
@@ -27,7 +47,10 @@ local M = {}
 
 local I18nError = {}
 I18nError.__index = I18nError
-I18nError.__tostring = function(e) return e.message end
+
+I18nError.__tostring = function(e)
+    return e.message
+end
 
 local function fail(message)
     error(setmetatable({ message = message }, I18nError), 0)
@@ -48,16 +71,19 @@ end
 local canonical_cache = {}
 
 local function canonical(locale)
-    local known = canonical_cache[locale]
-    if known then
+    if known = canonical_cache[locale] then
         return known
     end
+
     if type(locale) ~= "string" then
-        error("locale must be a string, got " .. type(locale), 3)
+        error(`locale must be a string, got $(type(locale))`, 3)
     end
+
     local parts = {}
+
     for piece in locale:gmatch("[^-_]+") do
         local part
+
         if #parts == 0 then
             part = piece:lower()
         elseif #piece == 4 then
@@ -65,9 +91,11 @@ local function canonical(locale)
         else
             part = piece:upper()
         end
+
         parts[#parts + 1] = part
     end
-    known = table.concat(parts, "-")
+
+    local known = table.concat(parts, "-")
     canonical_cache[locale] = known
     return known
 end
@@ -76,14 +104,12 @@ end
 local function parents(locale)
     local chain = { locale }
     local current = locale
-    while true do
-        local parent = current:match("^(.+)-[^-]+$")
-        if parent == nil then
-            break
-        end
+
+    while parent = current:match("^(.+)-[^-]+$") do
         chain[#chain + 1] = parent
         current = parent
     end
+
     return chain
 end
 
@@ -94,40 +120,52 @@ end
 -- same number.
 local function decimal_digits(x)
     if math.type(x) == "integer" then
-        return string.format("%d", x), ""
+        return `$x`, ""
     end
+
     local text
+
     for precision = 14, 16 do
         text = string.format(`%.$(precision)e`, x)
+
         if tonumber(text) == x then
             break
         end
     end
+
     local first, rest, exponent = text:match("^(%d)%.(%d+)e([-+]%d+)$")
     local digits = (first .. rest):gsub("0+$", "")
     local point = tonumber(exponent) + 1
+
     if digits == "" then
         return "0", ""
     end
+
     if point <= 0 then
         return "0", string.rep("0", -point) .. digits
     end
+
     if point >= #digits then
         return digits .. string.rep("0", point - #digits), ""
     end
+
     return digits:sub(1, point), digits:sub(point + 1)
 end
 
 -- Adds one to the last digit of a string of digits.
 local function increment(digits)
     local i = #digits
+
     while i >= 1 do
         local d = string.byte(digits, i)
+
         if d < 57 then
             return digits:sub(1, i - 1) .. string.char(d + 1) .. string.rep("0", #digits - i)
         end
+
         i = i - 1
     end
+
     return "1" .. string.rep("0", #digits)
 end
 
@@ -137,18 +175,22 @@ local function round_digits(whole, fraction, min, max)
     if #fraction > max then
         local up = string.byte(fraction, max + 1) >= 53
         fraction = fraction:sub(1, max)
+
         if up then
             local all = increment(whole .. fraction)
             whole = all:sub(1, #all - max)
             fraction = all:sub(#all - max + 1)
         end
     end
+
     if #fraction > min then
         fraction = fraction:gsub("0+$", "")
     end
+
     if #fraction < min then
         fraction = fraction .. string.rep("0", min - #fraction)
     end
+
     return whole, fraction
 end
 
@@ -167,10 +209,14 @@ local CARDINAL = {
     ["one: n = 1; " .. MILLION] = { "es" },
     ["one: i = 1 and v = 0; " .. MILLION] = { "it", "ca", "pt-PT" },
     ["one: i = 1 and v = 0; few: v = 0 and i % 10 = 2..4 and i % 100 != 12..14; "
-        .. "many: v = 0 and i != 1 and i % 10 = 0..1 or v = 0 and i % 10 = 5..9 or v = 0 and i % 100 = 12..14"] = { "pl" },
+        .. "many: v = 0 and i != 1 and i % 10 = 0..1 or v = 0 and i % 10 = 5..9 or v = 0 and i % 100 = 12..14"] = {
+        "pl",
+    },
     [SLAVIC] = { "ru", "uk" },
     ["one: i = 1 and v = 0; few: i = 2..4 and v = 0; many: v != 0"] = { "cs", "sk" },
-    ["zero: n = 0; one: n = 1; two: n = 2; few: n % 100 = 3..10; many: n % 100 = 11..99"] = { "ar" },
+    ["zero: n = 0; one: n = 1; two: n = 2; few: n % 100 = 3..10; many: n % 100 = 11..99"] = {
+        "ar",
+    },
     ["one: i = 1 and v = 0 or i = 0 and v != 0; two: i = 2 and v = 0"] = { "he" },
     ["one: i = 0 or n = 1"] = { "hi", "bn" },
     ["one: n = 1 or t != 0 and i = 0,1"] = { "da" },
@@ -179,7 +225,9 @@ local CARDINAL = {
 }
 
 local ORDINAL = {
-    ["one: n % 10 = 1 and n % 100 != 11; two: n % 10 = 2 and n % 100 != 12; few: n % 10 = 3 and n % 100 != 13"] = { "en" },
+    ["one: n % 10 = 1 and n % 100 != 11; two: n % 10 = 2 and n % 100 != 12; few: n % 10 = 3 and n % 100 != 13"] = {
+        "en",
+    },
     ["one: n = 1"] = { "fr", "ro", "vi" },
     ["many: n = 11,8,80,800"] = { "it" },
     ["one: n % 10 = 1,2 and n % 100 != 11,12"] = { "sv" },
@@ -191,11 +239,13 @@ local ORDINAL = {
 
 local function index_rules(groups)
     local by_locale = {}
+
     for source, locales in pairs(groups) do
         for _, locale in ipairs(locales) do
             by_locale[locale] = source
         end
     end
+
     return by_locale
 end
 
@@ -207,14 +257,18 @@ local function compile_relation(words, at)
     local operand = words[at]
     local modulus = nil
     at = at + 1
+
     if words[at] == "%" then
         modulus = tonumber(words[at + 1])
         at = at + 2
     end
+
     local negated = words[at] == "!="
     local ranges = {}
+
     for item in words[at + 1]:gmatch("[^,]+") do
         local low, high = item:match("^(%d+)%.%.(%d+)$")
+
         if low then
             ranges[#ranges + 1] = tonumber(low)
             ranges[#ranges + 1] = tonumber(high)
@@ -223,34 +277,45 @@ local function compile_relation(words, at)
             ranges[#ranges + 1] = tonumber(item)
         end
     end
+
     local count = #ranges
+
     return function(operands)
         local value = operands[operand]
+
         if modulus then
             value = value % modulus
         end
+
         local found = false
+
         for k = 1, count, 2 do
             local low, high = ranges[k], ranges[k + 1]
+
             if value == low or (value >= low and value <= high and value == math.floor(value)) then
                 found = true
                 break
             end
         end
+
         return found ~= negated
     end, at + 2
 end
 
 local function compile_condition(source)
     local words = {}
+
     for word in source:gmatch("%S+") do
         words[#words + 1] = word
     end
+
     -- A list of alternatives, each a list of relations that must all hold.
     local alternatives = { {} }
     local at = 1
+
     while at <= #words do
         local word = words[at]
+
         if word == "or" then
             alternatives[#alternatives + 1] = {}
             at = at + 1
@@ -263,19 +328,23 @@ local function compile_condition(source)
             current[#current + 1] = relation
         end
     end
+
     return function(operands)
         for _, relations in ipairs(alternatives) do
             local all = true
+
             for _, relation in ipairs(relations) do
                 if not relation(operands) then
                     all = false
                     break
                 end
             end
+
             if all then
                 return true
             end
         end
+
         return false
     end
 end
@@ -284,13 +353,17 @@ local compiled_rules = {}
 
 local function rules_for(source)
     local rules = compiled_rules[source]
+
     if rules == nil then
         rules = {}
+
         for category, condition in source:gmatch("(%a+):%s*([^;]+)") do
             rules[#rules + 1] = { category, compile_condition(condition) }
         end
+
         compiled_rules[source] = rules
     end
+
     return rules
 end
 
@@ -299,18 +372,22 @@ local rule_cache = { [false] = {}, [true] = {} }
 local function plural_rules(locale, ordinal)
     local cache = rule_cache[ordinal]
     local rules = cache[locale]
+
     if rules == nil then
         local sources = RULE_SOURCE[ordinal]
-        local source = nil
-        for _, candidate in ipairs(parents(locale)) do
-            source = sources[candidate]
-            if source then
-                break
+
+        local source = do
+            for _, candidate in ipairs(parents(locale)) do
+                if found = sources[candidate] then
+                    provide found
+                end
             end
         end
+
         rules = rules_for(source or (ordinal and "" or "one: i = 1 and v = 0"))
         cache[locale] = rules
     end
+
     return rules
 end
 
@@ -318,36 +395,47 @@ local OPERANDS = { n = 0, i = 0, v = 0, f = 0, t = 0 }
 
 local function category(locale, value, ordinal)
     local rules = plural_rules(locale, ordinal)
+
     if #rules == 0 then
         return "other"
     end
+
     local operands = OPERANDS
+
     if math.type(value) == "integer" then
         local n = value < 0 and -value or value
         operands.n, operands.i, operands.v, operands.f, operands.t = n, n, 0, 0, 0
     else
         local whole, fraction
+
         if type(value) == "string" then
             whole, fraction = value:match("^%s*[-+]?(%d+)%.?(%d*)%s*$")
+
             if whole == nil then
                 return "other"
             end
-        elseif type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
+        elseif type(value) == "number"
+            and value == value
+            and value ~= math.huge
+            and value ~= -math.huge then
             whole, fraction = decimal_digits(math.abs(value))
         else
             return "other"
         end
+
         operands.i = tonumber(whole)
         operands.v = #fraction
         operands.f = tonumber(fraction) or 0
         operands.t = tonumber((fraction:gsub("0+$", ""))) or 0
         operands.n = tonumber(`$whole.$(fraction == "" and "0" or fraction)`)
     end
+
     for _, rule in ipairs(rules) do
         if rule[2](operands) then
             return rule[1]
         end
     end
+
     return "other"
 end
 
@@ -368,631 +456,71 @@ end
 
 local NBSP = "\u{a0}"
 
-local function words(text)
-    local list = {}
-    for word in text:gmatch("[^|]+") do
-        list[#list + 1] = word
-    end
-    return list
-end
-
--- The tables below hold the number symbols and the calendar names and
--- patterns of each locale, as CLDR defines them. In a number template `#`
--- stands for the digits and U+00A4 for the currency symbol. A date pattern
--- uses the CLDR field letters. In a join template `{1}` is the date and
--- `{0}` the time. A region lists only what differs from its language.
--- `SYMBOLS` gives the usual symbol of a currency, and the `symbols` of a
--- locale give the ones that differ there.
-
--- The data is generated from CLDR 48.
-local SYMBOLS = {
-    USD = "US$", EUR = "\u{20ac}", GBP = "\u{a3}", JPY = "JP\u{a5}", CNY = "CN\u{a5}", INR = "\u{20b9}",
-    KRW = "\u{20a9}", ILS = "\u{20aa}", BRL = "R$", CAD = "CA$", AUD = "AU$", NZD = "NZ$", MXN = "MX$",
-    HKD = "HK$", THB = "\u{e3f}", VND = "\u{20ab}", TWD = "NT$",
-}
-
-local LOCALES = {}
-
-LOCALES.en = {
-    decimal = ".",
-    group = ",",
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}#",
-    months = words("January|February|March|April|May|June|July|August|September|October|November|December"),
-    months_short = words("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"),
-    days = words("Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday"),
-    days_short = words("Sun|Mon|Tue|Wed|Thu|Fri|Sat"),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE, MMMM d, y",
-    long = "MMMM d, y",
-    medium = "MMM d, y",
-    short = "M/d/yy",
-    time_short = "h:mm a",
-    time_medium = "h:mm:ss a",
-    join_full = "{1} at {0}",
-    join_long = "{1} at {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "$", JPY = "\u{a5}", AUD = "A$", THB = "THB", PHP = "\u{20b1}" },
-}
-LOCALES.fr = {
-    decimal = ",",
-    group = "\u{202f}",
-    minus = "-",
-    percent = "#\u{a0}%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("janvier|f\u{e9}vrier|mars|avril|mai|juin|juillet|ao\u{fb}t|septembre|octobre|novembre|d\u{e9}cembre"),
-    months_short = words("janv.|f\u{e9}vr.|mars|avr.|mai|juin|juil.|ao\u{fb}t|sept.|oct.|nov.|d\u{e9}c."),
-    days = words("dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi"),
-    days_short = words("dim.|lun.|mar.|mer.|jeu.|ven.|sam."),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "dd/MM/y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} \u{e0} {0}",
-    join_long = "{1} \u{e0} {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1} {0}",
-    symbols = { USD = "$US", GBP = "\u{a3}GB", JPY = "JPY", CNY = "CNY", CAD = "$CA", AUD = "$AU",
-        NZD = "$NZ", MXN = "$MX", HKD = "HKD", SGD = "$SG", THB = "THB", TWD = "TWD" },
-}
-LOCALES.de = {
-    decimal = ",",
-    group = ".",
-    minus = "-",
-    percent = "#\u{a0}%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("Januar|Februar|M\u{e4}rz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"),
-    months_short = words("Jan.|Feb.|M\u{e4}rz|Apr.|Mai|Juni|Juli|Aug.|Sept.|Okt.|Nov.|Dez."),
-    days = words("Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag"),
-    days_short = words("So|Mo|Di|Mi|Do|Fr|Sa"),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE, d. MMMM y",
-    long = "d. MMMM y",
-    medium = "dd.MM.y",
-    short = "dd.MM.yy",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} um {0}",
-    join_long = "{1} um {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "$", JPY = "\u{a5}" },
-}
-LOCALES.es = {
-    decimal = ",",
-    group = ".",
-    min_group = 2,
-    minus = "-",
-    percent = "#\u{a0}%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"),
-    months_short = words("ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic"),
-    days = words("domingo|lunes|martes|mi\u{e9}rcoles|jueves|viernes|s\u{e1}bado"),
-    days_short = words("dom|lun|mar|mi\u{e9}|jue|vie|s\u{e1}b"),
-    am = "a. m.",
-    pm = "p. m.",
-    full = "EEEE, d 'de' MMMM 'de' y",
-    long = "d 'de' MMMM 'de' y",
-    medium = "d MMM y",
-    short = "d/M/yy",
-    time_short = "H:mm",
-    time_medium = "H:mm:ss",
-    join_full = "{1}, {0}",
-    join_long = "{1} a las {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { GBP = "GBP", JPY = "JPY", CNY = "CNY", INR = "INR", KRW = "KRW", ILS = "ILS", BRL = "BRL",
-        CAD = "CAD", AUD = "AUD", NZD = "NZD", MXN = "MXN", HKD = "HKD", TWD = "TWD" },
-}
-LOCALES.it = {
-    decimal = ",",
-    group = ".",
-    min_group = 2,
-    minus = "-",
-    percent = "#%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre"),
-    months_short = words("gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic"),
-    days = words("domenica|luned\u{ec}|marted\u{ec}|mercoled\u{ec}|gioved\u{ec}|venerd\u{ec}|sabato"),
-    days_short = words("dom|lun|mar|mer|gio|ven|sab"),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "dd/MM/yy",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} alle ore {0}",
-    join_long = "{1} alle ore {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "USD", JPY = "JPY", INR = "INR", KRW = "KRW", BRL = "BRL", AUD = "A$", MXN = "MXN",
-        HKD = "HKD", VND = "VND", TWD = "TWD", PHP = "\u{20b1}" },
-}
-LOCALES.pt = {
-    decimal = ",",
-    group = ".",
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}\u{a0}#",
-    months = words("janeiro|fevereiro|mar\u{e7}o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"),
-    months_short = words("jan.|fev.|mar.|abr.|mai.|jun.|jul.|ago.|set.|out.|nov.|dez."),
-    days = words("domingo|segunda-feira|ter\u{e7}a-feira|quarta-feira|quinta-feira|sexta-feira|s\u{e1}bado"),
-    days_short = words("dom.|seg.|ter.|qua.|qui.|sex.|s\u{e1}b."),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE, d 'de' MMMM 'de' y",
-    long = "d 'de' MMMM 'de' y",
-    medium = "d 'de' MMM 'de' y",
-    short = "dd/MM/y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} \u{e0}s {0}",
-    join_long = "{1} \u{e0}s {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-}
-LOCALES.nl = {
-    decimal = ",",
-    group = ".",
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}\u{a0}#",
-    currency_negative = "\u{a4}\u{a0}-#",
-    months = words("januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december"),
-    months_short = words("jan|feb|mrt|apr|mei|jun|jul|aug|sep|okt|nov|dec"),
-    days = words("zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag"),
-    days_short = words("zo|ma|di|wo|do|vr|za"),
-    am = "a.m.",
-    pm = "p.m.",
-    full = "EEEE d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "dd-MM-y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} om {0}",
-    join_long = "{1} om {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { CAD = "C$" },
-}
-LOCALES.sv = {
-    decimal = ",",
-    group = "\u{a0}",
-    minus = "\u{2212}",
-    percent = "#\u{a0}%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december"),
-    months_short = words("jan.|feb.|mars|apr.|maj|juni|juli|aug.|sep.|okt.|nov.|dec."),
-    days = words("s\u{f6}ndag|m\u{e5}ndag|tisdag|onsdag|torsdag|fredag|l\u{f6}rdag"),
-    days_short = words("s\u{f6}n|m\u{e5}n|tis|ons|tors|fre|l\u{f6}r"),
-    am = "fm",
-    pm = "em",
-    full = "EEEE d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "y-MM-dd",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} kl. {0}",
-    join_long = "{1} kl. {0}",
-    join_medium = "{1} {0}",
-    join_short = "{1} {0}",
-    symbols = { GBP = "GBP", JPY = "JPY", CNY = "CNY", INR = "INR", KRW = "KRW", SEK = "kr", NOK = "Nkr",
-        DKK = "Dkr", BRL = "BR$", AUD = "AUD", NZD = "NZD", HKD = "HKD", EGP = "EG\u{a3}", THB = "THB",
-        VND = "VND", TWD = "TWD" },
-}
-LOCALES.pl = {
-    decimal = ",",
-    group = "\u{a0}",
-    min_group = 2,
-    minus = "-",
-    percent = "#%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrze\u{15b}nia|pa\u{17a}dziernika|listopada|grudnia"),
-    months_short = words("sty|lut|mar|kwi|maj|cze|lip|sie|wrz|pa\u{17a}|lis|gru"),
-    days = words("niedziela|poniedzia\u{142}ek|wtorek|\u{15b}roda|czwartek|pi\u{105}tek|sobota"),
-    days_short = words("niedz.|pon.|wt.|\u{15b}r.|czw.|pt.|sob."),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE, d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "d.MM.y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} {0}",
-    join_long = "{1} {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "USD", GBP = "GBP", JPY = "JPY", CNY = "CNY", INR = "INR", KRW = "KRW",
-        PLN = "z\u{142}", ILS = "ILS", CAD = "CAD", AUD = "AUD", NZD = "NZD", MXN = "MXN", HKD = "HKD",
-        THB = "THB", VND = "VND", TWD = "TWD" },
-}
-LOCALES.ru = {
-    decimal = ",",
-    group = "\u{a0}",
-    minus = "-",
-    percent = "#\u{a0}%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("\u{44f}\u{43d}\u{432}\u{430}\u{440}\u{44f}|\u{444}\u{435}\u{432}\u{440}\u{430}\u{43b}\u{44f}|\u{43c}\u{430}\u{440}\u{442}\u{430}|\u{430}\u{43f}\u{440}\u{435}\u{43b}\u{44f}|\u{43c}\u{430}\u{44f}|\u{438}\u{44e}\u{43d}\u{44f}|\u{438}\u{44e}\u{43b}\u{44f}|\u{430}\u{432}\u{433}\u{443}\u{441}\u{442}\u{430}|\u{441}\u{435}\u{43d}\u{442}\u{44f}\u{431}\u{440}\u{44f}|\u{43e}\u{43a}\u{442}\u{44f}\u{431}\u{440}\u{44f}|\u{43d}\u{43e}\u{44f}\u{431}\u{440}\u{44f}|\u{434}\u{435}\u{43a}\u{430}\u{431}\u{440}\u{44f}"),
-    months_short = words("\u{44f}\u{43d}\u{432}.|\u{444}\u{435}\u{432}\u{440}.|\u{43c}\u{430}\u{440}.|\u{430}\u{43f}\u{440}.|\u{43c}\u{430}\u{44f}|\u{438}\u{44e}\u{43d}.|\u{438}\u{44e}\u{43b}.|\u{430}\u{432}\u{433}.|\u{441}\u{435}\u{43d}\u{442}.|\u{43e}\u{43a}\u{442}.|\u{43d}\u{43e}\u{44f}\u{431}.|\u{434}\u{435}\u{43a}."),
-    days = words("\u{432}\u{43e}\u{441}\u{43a}\u{440}\u{435}\u{441}\u{435}\u{43d}\u{44c}\u{435}|\u{43f}\u{43e}\u{43d}\u{435}\u{434}\u{435}\u{43b}\u{44c}\u{43d}\u{438}\u{43a}|\u{432}\u{442}\u{43e}\u{440}\u{43d}\u{438}\u{43a}|\u{441}\u{440}\u{435}\u{434}\u{430}|\u{447}\u{435}\u{442}\u{432}\u{435}\u{440}\u{433}|\u{43f}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{430}|\u{441}\u{443}\u{431}\u{431}\u{43e}\u{442}\u{430}"),
-    days_short = words("\u{432}\u{441}|\u{43f}\u{43d}|\u{432}\u{442}|\u{441}\u{440}|\u{447}\u{442}|\u{43f}\u{442}|\u{441}\u{431}"),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE, d MMMM y \u{433}.",
-    long = "d MMMM y \u{433}.",
-    medium = "d MMM y \u{433}.",
-    short = "dd.MM.y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} \u{432} {0}",
-    join_long = "{1} \u{432} {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "$", JPY = "\u{a5}", RUB = "\u{20bd}", UAH = "\u{20b4}", AUD = "A$" },
-}
-LOCALES.uk = {
-    decimal = ",",
-    group = "\u{a0}",
-    minus = "-",
-    percent = "#%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("\u{441}\u{456}\u{447}\u{43d}\u{44f}|\u{43b}\u{44e}\u{442}\u{43e}\u{433}\u{43e}|\u{431}\u{435}\u{440}\u{435}\u{437}\u{43d}\u{44f}|\u{43a}\u{432}\u{456}\u{442}\u{43d}\u{44f}|\u{442}\u{440}\u{430}\u{432}\u{43d}\u{44f}|\u{447}\u{435}\u{440}\u{432}\u{43d}\u{44f}|\u{43b}\u{438}\u{43f}\u{43d}\u{44f}|\u{441}\u{435}\u{440}\u{43f}\u{43d}\u{44f}|\u{432}\u{435}\u{440}\u{435}\u{441}\u{43d}\u{44f}|\u{436}\u{43e}\u{432}\u{442}\u{43d}\u{44f}|\u{43b}\u{438}\u{441}\u{442}\u{43e}\u{43f}\u{430}\u{434}\u{430}|\u{433}\u{440}\u{443}\u{434}\u{43d}\u{44f}"),
-    months_short = words("\u{441}\u{456}\u{447}.|\u{43b}\u{44e}\u{442}.|\u{431}\u{435}\u{440}.|\u{43a}\u{432}\u{456}\u{442}.|\u{442}\u{440}\u{430}\u{432}.|\u{447}\u{435}\u{440}\u{432}.|\u{43b}\u{438}\u{43f}.|\u{441}\u{435}\u{440}\u{43f}.|\u{432}\u{435}\u{440}.|\u{436}\u{43e}\u{432}\u{442}.|\u{43b}\u{438}\u{441}\u{442}.|\u{433}\u{440}\u{443}\u{434}."),
-    days = words("\u{43d}\u{435}\u{434}\u{456}\u{43b}\u{44f}|\u{43f}\u{43e}\u{43d}\u{435}\u{434}\u{456}\u{43b}\u{43e}\u{43a}|\u{432}\u{456}\u{432}\u{442}\u{43e}\u{440}\u{43e}\u{43a}|\u{441}\u{435}\u{440}\u{435}\u{434}\u{430}|\u{447}\u{435}\u{442}\u{432}\u{435}\u{440}|\u{43f}\u{2bc}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{44f}|\u{441}\u{443}\u{431}\u{43e}\u{442}\u{430}"),
-    days_short = words("\u{43d}\u{434}|\u{43f}\u{43d}|\u{432}\u{442}|\u{441}\u{440}|\u{447}\u{442}|\u{43f}\u{442}|\u{441}\u{431}"),
-    am = "\u{434}\u{43f}",
-    pm = "\u{43f}\u{43f}",
-    full = "EEEE, d MMMM y \u{440}.",
-    long = "d MMMM y \u{440}.",
-    medium = "d MMM y \u{440}.",
-    short = "dd.MM.yy",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} \u{43e} {0}",
-    join_long = "{1} \u{43e} {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "USD", EUR = "EUR", GBP = "GBP", JPY = "\u{a5}", CNY = "CNY", INR = "INR", KRW = "KRW",
-        UAH = "\u{20b4}", ILS = "ILS", BRL = "BRL", CAD = "CAD", AUD = "AUD", NZD = "NZD", MXN = "MXN",
-        HKD = "HKD", THB = "THB", VND = "VND", TWD = "TWD" },
-}
-LOCALES.cs = {
-    decimal = ",",
-    group = "\u{a0}",
-    minus = "-",
-    percent = "#\u{a0}%",
-    currency = "#\u{a0}\u{a4}",
-    months = words("ledna|\u{fa}nora|b\u{159}ezna|dubna|kv\u{11b}tna|\u{10d}ervna|\u{10d}ervence|srpna|z\u{e1}\u{159}\u{ed}|\u{159}\u{ed}jna|listopadu|prosince"),
-    months_short = words("led|\u{fa}no|b\u{159}e|dub|kv\u{11b}|\u{10d}vn|\u{10d}vc|srp|z\u{e1}\u{159}|\u{159}\u{ed}j|lis|pro"),
-    days = words("ned\u{11b}le|pond\u{11b}l\u{ed}|\u{fa}ter\u{fd}|st\u{159}eda|\u{10d}tvrtek|p\u{e1}tek|sobota"),
-    days_short = words("ne|po|\u{fa}t|st|\u{10d}t|p\u{e1}|so"),
-    am = "dop.",
-    pm = "odp.",
-    full = "EEEE d. MMMM y",
-    long = "d. MMMM y",
-    medium = "d. M. y",
-    short = "dd.MM.yy",
-    time_short = "H:mm",
-    time_medium = "H:mm:ss",
-    join_full = "{1} v {0}",
-    join_long = "{1} v {0}",
-    join_medium = "{1} {0}",
-    join_short = "{1} {0}",
-    symbols = { INR = "INR", CZK = "K\u{10d}", ILS = "ILS", THB = "THB", VND = "VND" },
-}
-LOCALES.ar = {
-    decimal = ".",
-    group = ",",
-    minus = "\u{200e}-",
-    percent = "#\u{200e}%\u{200e}",
-    percent_negative = "\u{200e}-#\u{200e}%\u{200e}",
-    currency = "\u{200f}#\u{a0}\u{a4}",
-    currency_negative = "\u{200f}\u{200e}-#\u{a0}\u{a4}",
-    months = words("\u{64a}\u{646}\u{627}\u{64a}\u{631}|\u{641}\u{628}\u{631}\u{627}\u{64a}\u{631}|\u{645}\u{627}\u{631}\u{633}|\u{623}\u{628}\u{631}\u{64a}\u{644}|\u{645}\u{627}\u{64a}\u{648}|\u{64a}\u{648}\u{646}\u{64a}\u{648}|\u{64a}\u{648}\u{644}\u{64a}\u{648}|\u{623}\u{63a}\u{633}\u{637}\u{633}|\u{633}\u{628}\u{62a}\u{645}\u{628}\u{631}|\u{623}\u{643}\u{62a}\u{648}\u{628}\u{631}|\u{646}\u{648}\u{641}\u{645}\u{628}\u{631}|\u{62f}\u{64a}\u{633}\u{645}\u{628}\u{631}"),
-    months_short = words("\u{64a}\u{646}\u{627}\u{64a}\u{631}|\u{641}\u{628}\u{631}\u{627}\u{64a}\u{631}|\u{645}\u{627}\u{631}\u{633}|\u{623}\u{628}\u{631}\u{64a}\u{644}|\u{645}\u{627}\u{64a}\u{648}|\u{64a}\u{648}\u{646}\u{64a}\u{648}|\u{64a}\u{648}\u{644}\u{64a}\u{648}|\u{623}\u{63a}\u{633}\u{637}\u{633}|\u{633}\u{628}\u{62a}\u{645}\u{628}\u{631}|\u{623}\u{643}\u{62a}\u{648}\u{628}\u{631}|\u{646}\u{648}\u{641}\u{645}\u{628}\u{631}|\u{62f}\u{64a}\u{633}\u{645}\u{628}\u{631}"),
-    days = words("\u{627}\u{644}\u{623}\u{62d}\u{62f}|\u{627}\u{644}\u{627}\u{62b}\u{646}\u{64a}\u{646}|\u{627}\u{644}\u{62b}\u{644}\u{627}\u{62b}\u{627}\u{621}|\u{627}\u{644}\u{623}\u{631}\u{628}\u{639}\u{627}\u{621}|\u{627}\u{644}\u{62e}\u{645}\u{64a}\u{633}|\u{627}\u{644}\u{62c}\u{645}\u{639}\u{629}|\u{627}\u{644}\u{633}\u{628}\u{62a}"),
-    days_short = words("\u{627}\u{644}\u{623}\u{62d}\u{62f}|\u{627}\u{644}\u{627}\u{62b}\u{646}\u{64a}\u{646}|\u{627}\u{644}\u{62b}\u{644}\u{627}\u{62b}\u{627}\u{621}|\u{627}\u{644}\u{623}\u{631}\u{628}\u{639}\u{627}\u{621}|\u{627}\u{644}\u{62e}\u{645}\u{64a}\u{633}|\u{627}\u{644}\u{62c}\u{645}\u{639}\u{629}|\u{627}\u{644}\u{633}\u{628}\u{62a}"),
-    am = "\u{635}",
-    pm = "\u{645}",
-    full = "EEEE\u{60c} d MMMM y",
-    long = "d MMMM y",
-    medium = "dd\u{200f}/MM\u{200f}/y",
-    short = "d\u{200f}/M\u{200f}/y",
-    time_short = "h:mm a",
-    time_medium = "h:mm:ss a",
-    join_full = "{1} \u{641}\u{64a} {0}",
-    join_long = "{1} \u{641}\u{64a} {0}",
-    join_medium = "{1}\u{60c} {0}",
-    join_short = "{1}\u{60c} {0}",
-    symbols = { GBP = "UK\u{a3}", AED = "\u{62f}.\u{625}.\u{200f}", SAR = "\u{631}.\u{633}.\u{200f}",
-        EGP = "\u{62c}.\u{645}.\u{200f}" },
-}
-LOCALES.he = {
-    decimal = ".",
-    group = ",",
-    minus = "\u{200e}-",
-    percent = "#%",
-    percent_negative = "\u{200e}-#%",
-    currency = "\u{200f}#\u{a0}\u{200f}\u{a4}",
-    currency_negative = "\u{200f}\u{200e}-#\u{a0}\u{200f}\u{a4}",
-    months = words("\u{5d9}\u{5e0}\u{5d5}\u{5d0}\u{5e8}|\u{5e4}\u{5d1}\u{5e8}\u{5d5}\u{5d0}\u{5e8}|\u{5de}\u{5e8}\u{5e5}|\u{5d0}\u{5e4}\u{5e8}\u{5d9}\u{5dc}|\u{5de}\u{5d0}\u{5d9}|\u{5d9}\u{5d5}\u{5e0}\u{5d9}|\u{5d9}\u{5d5}\u{5dc}\u{5d9}|\u{5d0}\u{5d5}\u{5d2}\u{5d5}\u{5e1}\u{5d8}|\u{5e1}\u{5e4}\u{5d8}\u{5de}\u{5d1}\u{5e8}|\u{5d0}\u{5d5}\u{5e7}\u{5d8}\u{5d5}\u{5d1}\u{5e8}|\u{5e0}\u{5d5}\u{5d1}\u{5de}\u{5d1}\u{5e8}|\u{5d3}\u{5e6}\u{5de}\u{5d1}\u{5e8}"),
-    months_short = words("\u{5d9}\u{5e0}\u{5d5}\u{5f3}|\u{5e4}\u{5d1}\u{5e8}\u{5f3}|\u{5de}\u{5e8}\u{5e5}|\u{5d0}\u{5e4}\u{5e8}\u{5f3}|\u{5de}\u{5d0}\u{5d9}|\u{5d9}\u{5d5}\u{5e0}\u{5d9}|\u{5d9}\u{5d5}\u{5dc}\u{5d9}|\u{5d0}\u{5d5}\u{5d2}\u{5f3}|\u{5e1}\u{5e4}\u{5d8}\u{5f3}|\u{5d0}\u{5d5}\u{5e7}\u{5f3}|\u{5e0}\u{5d5}\u{5d1}\u{5f3}|\u{5d3}\u{5e6}\u{5de}\u{5f3}"),
-    days = words("\u{5d9}\u{5d5}\u{5dd} \u{5e8}\u{5d0}\u{5e9}\u{5d5}\u{5df}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5e0}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5dc}\u{5d9}\u{5e9}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e8}\u{5d1}\u{5d9}\u{5e2}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5d7}\u{5de}\u{5d9}\u{5e9}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5d9}\u{5e9}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5d1}\u{5ea}"),
-    days_short = words("\u{5d9}\u{5d5}\u{5dd} \u{5d0}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d1}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d2}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d3}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d4}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d5}\u{5f3}|\u{5e9}\u{5d1}\u{5ea}"),
-    am = "AM",
-    pm = "PM",
-    full = "EEEE, d \u{5d1}MMMM y",
-    long = "d \u{5d1}MMMM y",
-    medium = "d \u{5d1}MMM y",
-    short = "d.M.y",
-    time_short = "H:mm",
-    time_medium = "H:mm:ss",
-    join_full = "{1} \u{5d1}\u{5e9}\u{5e2}\u{5d4} {0}",
-    join_long = "{1} \u{5d1}\u{5e9}\u{5e2}\u{5d4} {0}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "$", JPY = "\u{a5}", CNY = "\u{200e}CN\u{a5}\u{200e}", AUD = "A$" },
-}
-LOCALES.ja = {
-    decimal = ".",
-    group = ",",
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}#",
-    months = words("1\u{6708}|2\u{6708}|3\u{6708}|4\u{6708}|5\u{6708}|6\u{6708}|7\u{6708}|8\u{6708}|9\u{6708}|10\u{6708}|11\u{6708}|12\u{6708}"),
-    months_short = words("1\u{6708}|2\u{6708}|3\u{6708}|4\u{6708}|5\u{6708}|6\u{6708}|7\u{6708}|8\u{6708}|9\u{6708}|10\u{6708}|11\u{6708}|12\u{6708}"),
-    days = words("\u{65e5}\u{66dc}\u{65e5}|\u{6708}\u{66dc}\u{65e5}|\u{706b}\u{66dc}\u{65e5}|\u{6c34}\u{66dc}\u{65e5}|\u{6728}\u{66dc}\u{65e5}|\u{91d1}\u{66dc}\u{65e5}|\u{571f}\u{66dc}\u{65e5}"),
-    days_short = words("\u{65e5}|\u{6708}|\u{706b}|\u{6c34}|\u{6728}|\u{91d1}|\u{571f}"),
-    am = "\u{5348}\u{524d}",
-    pm = "\u{5348}\u{5f8c}",
-    full = "y\u{5e74}M\u{6708}d\u{65e5}EEEE",
-    long = "y\u{5e74}M\u{6708}d\u{65e5}",
-    medium = "y/MM/dd",
-    short = "y/MM/dd",
-    time_short = "H:mm",
-    time_medium = "H:mm:ss",
-    join_full = "{1} {0}",
-    join_long = "{1} {0}",
-    join_medium = "{1} {0}",
-    join_short = "{1} {0}",
-    symbols = { USD = "$", JPY = "\u{ffe5}", CNY = "\u{5143}", AUD = "A$", THB = "THB" },
-}
-LOCALES.zh = {
-    decimal = ".",
-    group = ",",
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}#",
-    months = words("\u{4e00}\u{6708}|\u{4e8c}\u{6708}|\u{4e09}\u{6708}|\u{56db}\u{6708}|\u{4e94}\u{6708}|\u{516d}\u{6708}|\u{4e03}\u{6708}|\u{516b}\u{6708}|\u{4e5d}\u{6708}|\u{5341}\u{6708}|\u{5341}\u{4e00}\u{6708}|\u{5341}\u{4e8c}\u{6708}"),
-    months_short = words("1\u{6708}|2\u{6708}|3\u{6708}|4\u{6708}|5\u{6708}|6\u{6708}|7\u{6708}|8\u{6708}|9\u{6708}|10\u{6708}|11\u{6708}|12\u{6708}"),
-    days = words("\u{661f}\u{671f}\u{65e5}|\u{661f}\u{671f}\u{4e00}|\u{661f}\u{671f}\u{4e8c}|\u{661f}\u{671f}\u{4e09}|\u{661f}\u{671f}\u{56db}|\u{661f}\u{671f}\u{4e94}|\u{661f}\u{671f}\u{516d}"),
-    days_short = words("\u{5468}\u{65e5}|\u{5468}\u{4e00}|\u{5468}\u{4e8c}|\u{5468}\u{4e09}|\u{5468}\u{56db}|\u{5468}\u{4e94}|\u{5468}\u{516d}"),
-    am = "\u{4e0a}\u{5348}",
-    pm = "\u{4e0b}\u{5348}",
-    full = "y\u{5e74}M\u{6708}d\u{65e5}EEEE",
-    long = "y\u{5e74}M\u{6708}d\u{65e5}",
-    medium = "y\u{5e74}M\u{6708}d\u{65e5}",
-    short = "y/M/d",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} {0}",
-    join_long = "{1} {0}",
-    join_medium = "{1} {0}",
-    join_short = "{1} {0}",
-    symbols = { CNY = "\u{a5}", THB = "THB" },
-}
-LOCALES.ko = {
-    decimal = ".",
-    group = ",",
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}#",
-    months = words("1\u{c6d4}|2\u{c6d4}|3\u{c6d4}|4\u{c6d4}|5\u{c6d4}|6\u{c6d4}|7\u{c6d4}|8\u{c6d4}|9\u{c6d4}|10\u{c6d4}|11\u{c6d4}|12\u{c6d4}"),
-    months_short = words("1\u{c6d4}|2\u{c6d4}|3\u{c6d4}|4\u{c6d4}|5\u{c6d4}|6\u{c6d4}|7\u{c6d4}|8\u{c6d4}|9\u{c6d4}|10\u{c6d4}|11\u{c6d4}|12\u{c6d4}"),
-    days = words("\u{c77c}\u{c694}\u{c77c}|\u{c6d4}\u{c694}\u{c77c}|\u{d654}\u{c694}\u{c77c}|\u{c218}\u{c694}\u{c77c}|\u{baa9}\u{c694}\u{c77c}|\u{ae08}\u{c694}\u{c77c}|\u{d1a0}\u{c694}\u{c77c}"),
-    days_short = words("\u{c77c}|\u{c6d4}|\u{d654}|\u{c218}|\u{baa9}|\u{ae08}|\u{d1a0}"),
-    am = "\u{c624}\u{c804}",
-    pm = "\u{c624}\u{d6c4}",
-    full = "y\u{b144} MMMM d\u{c77c} EEEE",
-    long = "y\u{b144} MMMM d\u{c77c}",
-    medium = "y. M. d.",
-    short = "yy. M. d.",
-    time_short = "a h:mm",
-    time_medium = "a h:mm:ss",
-    join_full = "{1} {0}",
-    join_long = "{1} {0}",
-    join_medium = "{1} {0}",
-    join_short = "{1} {0}",
-    symbols = { THB = "THB" },
-}
-LOCALES.tr = {
-    decimal = ",",
-    group = ".",
-    minus = "-",
-    percent = "%#",
-    currency = "\u{a4}#",
-    months = words("Ocak|\u{15e}ubat|Mart|Nisan|May\u{131}s|Haziran|Temmuz|A\u{11f}ustos|Eyl\u{fc}l|Ekim|Kas\u{131}m|Aral\u{131}k"),
-    months_short = words("Oca|\u{15e}ub|Mar|Nis|May|Haz|Tem|A\u{11f}u|Eyl|Eki|Kas|Ara"),
-    days = words("Pazar|Pazartesi|Sal\u{131}|\u{c7}ar\u{15f}amba|Per\u{15f}embe|Cuma|Cumartesi"),
-    days_short = words("Paz|Pzt|Sal|\u{c7}ar|Per|Cum|Cmt"),
-    am = "\u{d6}\u{d6}",
-    pm = "\u{d6}S",
-    full = "d MMMM y EEEE",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "d.MM.y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    join_full = "{1} {0}",
-    join_long = "{1} {0}",
-    join_medium = "{1} {0}",
-    join_short = "{1} {0}",
-    symbols = { USD = "$", JPY = "\u{a5}", TRY = "\u{20ba}" },
-}
-LOCALES.hi = {
-    decimal = ".",
-    group = ",",
-    indian = true,
-    minus = "-",
-    percent = "#%",
-    currency = "\u{a4}#",
-    months = words("\u{91c}\u{928}\u{935}\u{930}\u{940}|\u{92b}\u{93c}\u{930}\u{935}\u{930}\u{940}|\u{92e}\u{93e}\u{930}\u{94d}\u{91a}|\u{905}\u{92a}\u{94d}\u{930}\u{948}\u{932}|\u{92e}\u{908}|\u{91c}\u{942}\u{928}|\u{91c}\u{941}\u{932}\u{93e}\u{908}|\u{905}\u{917}\u{938}\u{94d}\u{924}|\u{938}\u{93f}\u{924}\u{902}\u{92c}\u{930}|\u{905}\u{915}\u{94d}\u{91f}\u{942}\u{92c}\u{930}|\u{928}\u{935}\u{902}\u{92c}\u{930}|\u{926}\u{93f}\u{938}\u{902}\u{92c}\u{930}"),
-    months_short = words("\u{91c}\u{928}\u{970}|\u{92b}\u{93c}\u{930}\u{970}|\u{92e}\u{93e}\u{930}\u{94d}\u{91a}|\u{905}\u{92a}\u{94d}\u{930}\u{948}\u{932}|\u{92e}\u{908}|\u{91c}\u{942}\u{928}|\u{91c}\u{941}\u{932}\u{970}|\u{905}\u{917}\u{970}|\u{938}\u{93f}\u{924}\u{970}|\u{905}\u{915}\u{94d}\u{91f}\u{942}\u{970}|\u{928}\u{935}\u{970}|\u{926}\u{93f}\u{938}\u{970}"),
-    days = words("\u{930}\u{935}\u{93f}\u{935}\u{93e}\u{930}|\u{938}\u{94b}\u{92e}\u{935}\u{93e}\u{930}|\u{92e}\u{902}\u{917}\u{932}\u{935}\u{93e}\u{930}|\u{92c}\u{941}\u{927}\u{935}\u{93e}\u{930}|\u{917}\u{941}\u{930}\u{941}\u{935}\u{93e}\u{930}|\u{936}\u{941}\u{915}\u{94d}\u{930}\u{935}\u{93e}\u{930}|\u{936}\u{928}\u{93f}\u{935}\u{93e}\u{930}"),
-    days_short = words("\u{930}\u{935}\u{93f}|\u{938}\u{94b}\u{92e}|\u{92e}\u{902}\u{917}\u{932}|\u{92c}\u{941}\u{927}|\u{917}\u{941}\u{930}\u{941}|\u{936}\u{941}\u{915}\u{94d}\u{930}|\u{936}\u{928}\u{93f}"),
-    am = "am",
-    pm = "pm",
-    full = "EEEE, d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "d/M/yy",
-    time_short = "h:mm a",
-    time_medium = "h:mm:ss a",
-    join_full = "{1} \u{915}\u{94b} {0} \u{92c}\u{91c}\u{947}",
-    join_long = "{1} \u{915}\u{94b} {0} \u{92c}\u{91c}\u{947}",
-    join_medium = "{1}, {0}",
-    join_short = "{1}, {0}",
-    symbols = { USD = "$", AUD = "A$" },
-}
-LOCALES["en-GB"] = {
-    months_short = words("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec"),
-    am = "am",
-    pm = "pm",
-    full = "EEEE, d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "dd/MM/y",
-    time_short = "HH:mm",
-    time_medium = "HH:mm:ss",
-    symbols = { AUD = "A$", THB = "THB", PHP = "\u{20b1}" },
-}
-LOCALES["en-IN"] = {
-    indian = true,
-    months_short = words("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec"),
-    am = "am",
-    pm = "pm",
-    full = "EEEE, d MMMM y",
-    long = "d MMMM y",
-    medium = "d MMM y",
-    short = "dd/MM/yy",
-    symbols = { USD = "$", AUD = "A$", THB = "THB", PHP = "\u{20b1}" },
-}
-LOCALES["fr-CA"] = {
-    group = "\u{a0}",
-    months_short = words("janv.|f\u{e9}vr.|mars|avr.|mai|juin|juill.|ao\u{fb}t|sept.|oct.|nov.|d\u{e9}c."),
-    am = "a.m.",
-    pm = "p.m.",
-    short = "y-MM-dd",
-    time_short = "HH 'h' mm",
-    time_medium = "HH 'h' mm 'min' ss 's'",
-    symbols = { USD = "$\u{a0}US", JPY = "\u{a5}", INR = "INR", KRW = "KRW", ILS = "ILS", CAD = "$",
-        AUD = "$\u{a0}AU", NZD = "$\u{a0}NZ", MXN = "MXN", HKD = "$\u{a0}HK", SGD = "$\u{a0}SG", THB = "THB",
-        VND = "VND", TWD = "TWD" },
-}
-LOCALES["de-CH"] = {
-    decimal = ".",
-    group = "'",
-    percent = "#%",
-    currency = "\u{a4}\u{a0}#",
-    currency_negative = "\u{a4}-#",
-    symbols = { USD = "$", EUR = "EUR", JPY = "\u{a5}" },
-}
-LOCALES["es-MX"] = {
-    decimal = ".",
-    group = ",",
-    min_group = false,
-    percent = "#%",
-    currency = "\u{a4}#",
-    months_short = words("ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic"),
-    am = "a.m.",
-    pm = "p.m.",
-    short = "dd/MM/yy",
-    time_short = "h:mm a",
-    time_medium = "h:mm:ss a",
-    symbols = { USD = "USD", EUR = "EUR", GBP = "GBP", JPY = "JPY", CNY = "CNY", INR = "INR", KRW = "KRW",
-        ILS = "ILS", BRL = "BRL", CAD = "CAD", AUD = "AUD", NZD = "NZD", MXN = "$", HKD = "HKD", THB = "THB",
-        VND = "VND", TWD = "TWD" },
-}
-LOCALES["pt-PT"] = {
-    group = "\u{a0}",
-    min_group = 2,
-    currency = "#\u{a0}\u{a4}",
-    days_short = words("domingo|segunda|ter\u{e7}a|quarta|quinta|sexta|s\u{e1}bado"),
-    am = "a.m.",
-    pm = "p.m.",
-    medium = "dd/MM/y",
-    short = "dd/MM/yy",
-}
-LOCALES["ar-EG"] = {
-    decimal = "\u{66b}",
-    group = "\u{66c}",
-    minus = "\u{61c}-",
-    digits = words("\u{660}|\u{661}|\u{662}|\u{663}|\u{664}|\u{665}|\u{666}|\u{667}|\u{668}|\u{669}"),
-    percent = "#\u{66a}\u{61c}",
-    percent_negative = "\u{61c}-#\u{66a}\u{61c}",
-    currency_negative = "\u{61c}-\u{200f}#\u{a0}\u{a4}",
-}
-
--- A region reads what it leaves out from its language.
-for name, data in pairs(LOCALES) do
-    if language = name:match("^(%a+)-") then
-        setmetatable(data, { __index = LOCALES[language] })
-    end
-end
+-- `i18n/locales.lus` holds the data that tools/locales.js generates from CLDR.
+local SYMBOLS, LOCALES from require("i18n.locales")
 
 local data_cache = {}
 
 local function data_of(locale)
     local data = data_cache[locale]
+
     if data == nil then
-        for _, candidate in ipairs(parents(locale)) do
-            data = LOCALES[candidate]
-            if data then
-                break
+        data = do
+            for _, candidate in ipairs(parents(locale)) do
+                if found = LOCALES[candidate] then
+                    provide found
+                end
             end
+
+            provide LOCALES.en
         end
-        data = data or LOCALES.en
+
         data_cache[locale] = data
     end
+
     return data
 end
 
 -- Numbers ----------------------------------------------------------------------
 
 local CURRENCY_DECIMALS = {
-    JPY = 0, KRW = 0, VND = 0, CLP = 0, ISK = 0, PYG = 0, UGX = 0, XAF = 0, XOF = 0,
-    BHD = 3, KWD = 3, JOD = 3, OMR = 3, TND = 3,
+    JPY = 0,
+    KRW = 0,
+    VND = 0,
+    CLP = 0,
+    ISK = 0,
+    PYG = 0,
+    UGX = 0,
+    XAF = 0,
+    XOF = 0,
+    BHD = 3,
+    KWD = 3,
+    JOD = 3,
+    OMR = 3,
+    TND = 3,
 }
 
 local function group_digits(whole, data)
     local n = #whole
+
     if n < 3 + (data.min_group or 1) then
         return whole
     end
+
     local parts, count = { whole:sub(n - 2) }, 1
     local step = data.indian and 2 or 3
     local last = n - 3
+
     while last > 0 do
         count = count + 1
         parts[count] = whole:sub(math.max(1, last - step + 1), last)
         last = last - step
     end
+
     for i = 1, count // 2 do
         parts[i], parts[count - i + 1] = parts[count - i + 1], parts[i]
     end
+
     return table.concat(parts, data.group)
 end
 
@@ -1001,30 +529,43 @@ local template_cache = {}
 -- Returns true if a character of a currency symbol is a letter or a
 -- digit, as opposed to a currency sign such as `$`.
 local function wordlike(cp)
-    return not (cp == 0x20 or cp == 0xA0 or cp == 0x24 or (cp >= 0xA2 and cp <= 0xA5) or (cp >= 0x20A0 and cp <= 0x20CF)
-        or cp == 0x0E3F or cp == 0xFDFC or (cp >= 0xFFE0 and cp <= 0xFFE6))
+    return not (cp == 0x20
+        or cp == 0xA0
+        or cp == 0x24
+        or (cp >= 0xA2 and cp <= 0xA5)
+        or (cp >= 0x20A0 and cp <= 0x20CF)
+        or cp == 0x0E3F
+        or cp == 0xFDFC
+        or (cp >= 0xFFE0 and cp <= 0xFFE6))
 end
 
 -- Fills a number template. A symbol whose edge is a letter is set apart
 -- from the digits next to it by a no-break space, as in `CHF 5.00`.
 local function fill(template, body, symbol)
     local pieces = template_cache[template]
+
     if pieces == nil then
         pieces = {}
         local start = 1
+
         for at, mark in template:gmatch("()([#\u{a4}])") do
             if at > start then
                 pieces[#pieces + 1] = template:sub(start, at - 1)
             end
+
             pieces[#pieces + 1] = mark == "#" and 1 or 2
             start = at + 1
         end
+
         if start <= #template then
             pieces[#pieces + 1] = template:sub(start)
         end
+
         template_cache[template] = pieces
     end
+
     local out = {}
+
     for index, piece in ipairs(pieces) do
         if piece == 1 then
             out[#out + 1] = body
@@ -1032,7 +573,9 @@ local function fill(template, body, symbol)
             if pieces[index - 1] == 1 and wordlike(string.byte(symbol, 1)) then
                 out[#out + 1] = NBSP
             end
+
             out[#out + 1] = symbol
+
             if pieces[index + 1] == 1 and wordlike(string.byte(symbol, -1)) then
                 out[#out + 1] = NBSP
             end
@@ -1040,39 +583,48 @@ local function fill(template, body, symbol)
             out[#out + 1] = piece
         end
     end
+
     return table.concat(out)
 end
 
 local function format_number(data, value, options)
-    local style = options and options.style or "decimal"
+    local style = options?.style or "decimal"
     local min, max = 0, 3
     local code = nil
+
     if style == "percent" then
         value = value * 100
         max = 0
     elseif style == "currency" then
         code = options.currency
+
         if type(code) ~= "string" then
             error("the currency style needs a currency code", 3)
         end
+
         code = code:upper()
         min = CURRENCY_DECIMALS[code] or 2
         max = min
     elseif style ~= "decimal" then
         error(`unknown number style '$(tostring(style))'`, 3)
     end
+
     if options then
         if options.decimals then
             min, max = options.decimals, options.decimals
         end
+
         min = options.min_decimals or min
         max = options.max_decimals or math.max(max, min)
+
         if max < min then
             max = min
         end
     end
+
     local body
     local negative = false
+
     if value ~= value then
         body = "NaN"
     elseif value == math.huge or value == -math.huge then
@@ -1082,30 +634,42 @@ local function format_number(data, value, options)
         negative = value < 0
         local whole, fraction = decimal_digits(negative and -value or value)
         whole, fraction = round_digits(whole, fraction, min, max)
+
         if negative and not (whole .. fraction):find("[1-9]") then
             negative = false
         end
-        if not (options and options.grouping == false) then
+
+        if options?.grouping ~= false then
             whole = group_digits(whole, data)
         end
-        body = fraction == "" and whole or (whole .. data.decimal .. fraction)
+
+        body = fraction == "" and whole or `$whole$(data.decimal)$fraction`
+
         if data.digits then
             local digits = data.digits
-            body = body:gsub("%d", function(d) return digits[tonumber(d) + 1] end)
+
+            body = body:gsub("%d", function(d)
+                return digits[tonumber(d) + 1]
+            end)
         end
     end
+
     if style == "percent" then
-        local template = negative and (data.percent_negative or (data.minus .. data.percent)) or data.percent
+        local template = negative and (data.percent_negative or (data.minus .. data.percent))
+            or data.percent
         return fill(template, body, nil)
     elseif style == "currency" then
         local symbol = options.symbol
+
         if symbol == nil then
-            local own = data.symbols
-            symbol = (own and own[code]) or SYMBOLS[code] or code
+            symbol = data.symbols?[code] or SYMBOLS[code] or code
         end
-        local template = negative and (data.currency_negative or (data.minus .. data.currency)) or data.currency
+
+        local template = negative and (data.currency_negative or (data.minus .. data.currency))
+            or data.currency
         return fill(template, body, symbol)
     end
+
     return negative and (data.minus .. body) or body
 end
 
@@ -1141,14 +705,9 @@ end
 --- @return string
 function M.currency(locale, n, code, options)
     check_number(n, "currency")
-    local merged = { style = "currency", currency = code }
-    if options then
-        for key, value in pairs(options) do
-            merged[key] = value
-        end
-        merged.style = "currency"
-        merged.currency = code
-    end
+    local merged = options and table.clone(options) or {}
+    merged.style = "currency"
+    merged.currency = code
     return format_number(data_of(canonical(locale)), n, merged)
 end
 
@@ -1159,13 +718,8 @@ end
 --- @return string
 function M.percent(locale, n, options)
     check_number(n, "percent")
-    local merged = { style = "percent" }
-    if options then
-        for key, value in pairs(options) do
-            merged[key] = value
-        end
-        merged.style = "percent"
-    end
+    local merged = options and table.clone(options) or {}
+    merged.style = "percent"
     return format_number(data_of(canonical(locale)), n, merged)
 end
 
@@ -1177,14 +731,18 @@ local pattern_cache = {}
 -- with its letter and its length.
 local function compile_pattern(pattern)
     local parts = pattern_cache[pattern]
+
     if parts then
         return parts
     end
+
     parts = {}
     local i = 1
     local n = #pattern
+
     while i <= n do
         local c = pattern:sub(i, i)
+
         if c == "'" then
             if pattern:sub(i + 1, i + 1) == "'" then
                 parts[#parts + 1] = "'"
@@ -1193,8 +751,10 @@ local function compile_pattern(pattern)
                 -- Quoted text runs to the next single apostrophe.
                 local text = {}
                 i = i + 1
+
                 while i <= n do
                     local close = pattern:find("'", i, true)
+
                     if close == nil then
                         text[#text + 1] = pattern:sub(i)
                         i = n + 1
@@ -1207,13 +767,16 @@ local function compile_pattern(pattern)
                         break
                     end
                 end
+
                 parts[#parts + 1] = table.concat(text)
             end
         elseif c:match("^[A-Za-z]$") then
             local j = i
+
             while pattern:sub(j + 1, j + 1) == c do
                 j = j + 1
             end
+
             parts[#parts + 1] = { c, j - i + 1 }
             i = j + 1
         else
@@ -1222,12 +785,13 @@ local function compile_pattern(pattern)
             i = j
         end
     end
+
     pattern_cache[pattern] = parts
     return parts
 end
 
 local function two(n)
-    return n < 10 and ("0" .. n) or tostring(n)
+    return n < 10 and `0$n` or tostring(n)
 end
 
 local function numeric(value, length)
@@ -1236,12 +800,14 @@ end
 
 local function format_fields(data, z, pattern)
     local out = {}
+
     for index, part in ipairs(compile_pattern(pattern)) do
         if type(part) == "string" then
             out[index] = part
         else
             local letter, length = part[1], part[2]
             local text
+
             if letter == "y" then
                 text = length == 2 and two(z.year % 100) or tostring(z.year)
             elseif letter == "M" or letter == "L" then
@@ -1271,9 +837,11 @@ local function format_fields(data, z, pattern)
             else
                 error(`unknown date field '$(string.rep(letter, length))'`, 4)
             end
+
             out[index] = text
         end
     end
+
     return table.concat(out)
 end
 
@@ -1283,61 +851,86 @@ local function zoned_of(value, zone)
     if type(value) == "number" then
         value = time.instant(math.floor(value))
     end
+
     if type(value) ~= "userdata" then
-        error(`bad argument #2 to 'date' (instant, zoned value, or number expected, got $(type(value)))`, 3)
+        error(
+            `bad argument #2 to 'date' (instant, zoned value, or number expected, got $(type(value)))`,
+            3
+        )
     end
+
     local ok, year = catch value.year
+
     if ok and year ~= nil then
         if zone == nil then
             return value
         end
+
         value = value:instant()
     end
+
     return value:at(zone or 0)
 end
 
 local function format_date(data, value, options)
     local date_style, time_style, zone, pattern = "medium", nil, nil, nil
+
     if type(options) == "string" then
         date_style = options
     elseif type(options) == "table" then
         if options.date ~= nil then
             date_style = options.date
         end
+
         time_style = options.time
         zone = options.zone
         pattern = options.pattern
     end
+
     local z = zoned_of(value, zone)
+
     if pattern then
         return format_fields(data, z, pattern)
     end
+
     if not date_style and not time_style then
         return ""
     end
+
     local date_text, time_text
+
     if date_style then
         if not DATE_STYLES[date_style] then
             error(`unknown date style '$(tostring(date_style))'`, 3)
         end
+
         date_text = format_fields(data, z, data[date_style])
     end
+
     if time_style then
         if time_style ~= "short" and time_style ~= "medium" then
             error(`unknown time style '$(tostring(time_style))'`, 3)
         end
-        time_text = format_fields(data, z, data["time_" .. time_style])
+
+        time_text = format_fields(data, z, data[`time_$time_style`])
     end
+
     local text
+
     if date_text and time_text then
-        text = data["join_" .. date_style]:gsub("{[01]}", { ["{1}"] = date_text, ["{0}"] = time_text })
+        text = data[`join_$date_style`]:gsub("{[01]}", { ["{1}"] = date_text, ["{0}"] = time_text })
     else
         text = date_text or time_text or ""
     end
+
     if data.digits then
         local digits = data.digits
-        text = text:gsub("%d", function(d) return digits[tonumber(d) + 1] end)
+
+        text = text:gsub("%d", function(d)
+            return digits[tonumber(d) + 1]
+        end)
     end
+
     return text
 end
 
@@ -1371,25 +964,34 @@ end
 local function parse_cases(source, i, node, plural)
     node.cases = {}
     node.exact = nil
+
     while true do
         i = skip_space(source, i)
         local c = source:sub(i, i)
+
         if c == "}" then
             break
         end
+
         if c == "" then
             syntax_error(source, i, "missing '}'")
         end
+
         local selector, after = source:match("^([^%s{}]+)%s*()", i)
+
         if selector == nil or source:sub(after, after) ~= "{" then
             syntax_error(source, i, "a case needs a name and a message in braces")
         end
+
         local body
         body, i = parse_message(source, after + 1, true, plural or node.pound)
+
         if source:sub(i, i) ~= "}" then
             syntax_error(source, i, "missing '}'")
         end
+
         i = i + 1
+
         if exact = plural and selector:match("^=(%-?%d+%.?%d*)$") then
             node.exact = node.exact or {}
             node.exact[tonumber(exact)] = body
@@ -1397,9 +999,11 @@ local function parse_cases(source, i, node, plural)
             node.cases[selector] = body
         end
     end
+
     if node.cases.other == nil then
         syntax_error(source, i, "missing the case 'other'")
     end
+
     return i + 1
 end
 
@@ -1407,31 +1011,42 @@ end
 local function parse_argument(source, i, pound)
     i = skip_space(source, i)
     local name, after = source:match("^([%w_]+)%s*()", i)
+
     if name == nil then
         syntax_error(source, i, "an argument needs a name")
     end
+
     local node = { kind = "arg", name = tonumber(name) or name, pound = pound }
     i = after
     local c = source:sub(i, i)
+
     if c == "}" then
         return node, i + 1
     end
+
     if c ~= "," then
         syntax_error(source, i, "expected ',' or '}'")
     end
+
     local kind
     kind, i = source:match("^%s*([%a]+)%s*()", i + 1)
+
     if kind == nil then
         syntax_error(source, after, "an argument needs a type")
     end
+
     c = source:sub(i, i)
+
     if kind == "number" or kind == "date" or kind == "time" then
         node.kind = kind
+
         if c == "," then
             local style, close = source:match("^%s*([^{}]-)%s*}()", i + 1)
+
             if style == nil then
                 syntax_error(source, i, "missing '}'")
             end
+
             node.style = style
             i = close
         elseif c == "}" then
@@ -1439,6 +1054,7 @@ local function parse_argument(source, i, pound)
         else
             syntax_error(source, i, "expected ',' or '}'")
         end
+
         if kind == "number" and node.style then
             if code = node.style:match("^:?:?currency/(%a%a%a)$") then
                 node.options = { style = "currency", currency = code }
@@ -1454,25 +1070,33 @@ local function parse_argument(source, i, pound)
         elseif kind == "time" then
             node.options = { date = false, time = node.style or "short" }
         end
+
         return node, i
     end
+
     if kind ~= "plural" and kind ~= "selectordinal" and kind ~= "select" then
         syntax_error(source, after, `unknown argument type '$kind'`)
     end
+
     if c ~= "," then
         syntax_error(source, i, "expected ','")
     end
+
     node.kind = kind
     i = i + 1
+
     if kind == "select" then
         return node, parse_cases(source, i, node, false)
     end
+
     node.offset = 0
     local offset, rest = source:match("^%s*offset:%s*(%-?%d+)()", i)
+
     if offset then
         node.offset = tonumber(offset)
         i = rest
     end
+
     return node, parse_cases(source, i, node, true)
 end
 
@@ -1492,26 +1116,33 @@ parse_message = function(source, i, nested, pound)
 
     while i <= n do
         local stop = source:find("['{}#]", i)
+
         if stop == nil then
             text[#text + 1] = source:sub(i)
             i = n + 1
             break
         end
+
         if stop > i then
             text[#text + 1] = source:sub(i, stop - 1)
         end
+
         i = stop
         local c = source:sub(i, i)
+
         if c == "'" then
             local following = source:sub(i + 1, i + 1)
+
             if following == "'" then
                 text[#text + 1] = "'"
                 i = i + 2
             elseif following == "{" or following == "}" or (following == "#" and pound) then
                 -- Quoted text runs to the next single apostrophe.
                 i = i + 1
+
                 while i <= n do
                     local close = source:find("'", i, true)
+
                     if close == nil then
                         text[#text + 1] = source:sub(i)
                         i = n + 1
@@ -1537,6 +1168,7 @@ parse_message = function(source, i, nested, pound)
             if not nested then
                 syntax_error(source, i, "unexpected '}'")
             end
+
             break
         elseif pound then
             flush()
@@ -1547,15 +1179,18 @@ parse_message = function(source, i, nested, pound)
             i = i + 1
         end
     end
+
     flush()
     return parts, i
 end
 
 local function compile_message(source)
     local parts, stop = parse_message(source, 1, false, false)
+
     if stop <= #source then
         syntax_error(source, stop, "unexpected '}'")
     end
+
     return parts
 end
 
@@ -1564,35 +1199,51 @@ local function render(parts, args, locale, data, pound, out)
         if type(part) == "string" then
             out[#out + 1] = part
         elseif part.kind == "pound" then
-            out[#out + 1] = type(pound) == "number" and format_number(data, pound) or tostring(pound)
+            out[#out + 1] = type(pound) == "number" and format_number(data, pound)
+                or tostring(pound)
         else
-            local value = args and args[part.name]
+            local value = args?[part.name]
             local kind = part.kind
+
             if value == nil then
                 out[#out + 1] = `{$(part.name)}`
             elseif kind == "arg" then
-                out[#out + 1] = type(value) == "number" and format_number(data, value) or tostring(value)
+                out[#out + 1] = type(value) == "number" and format_number(data, value)
+                    or tostring(value)
             elseif kind == "number" then
-                out[#out + 1] = type(value) == "number" and format_number(data, value, part.options) or tostring(value)
+                out[#out + 1] = type(value) == "number" and format_number(data, value, part.options)
+                    or tostring(value)
             elseif kind == "date" or kind == "time" then
                 out[#out + 1] = format_date(data, value, part.options)
             elseif kind == "select" then
-                render(part.cases[tostring(value)] or part.cases.other, args, locale, data, pound, out)
+                render(
+                    part.cases[tostring(value)] or part.cases.other,
+                    args,
+                    locale,
+                    data,
+                    pound,
+                    out
+                )
             else
                 local number = tonumber(value)
-                local body = number and part.exact and part.exact[number]
+                local body = number and part.exact?[number]
                 local shown = value
+
                 if number then
                     shown = number - part.offset
                 end
+
                 if body == nil then
                     local chosen = "other"
+
                     if number then
                         local selected = part.offset == 0 and value or shown
                         chosen = category(locale, selected, kind == "selectordinal")
                     end
+
                     body = part.cases[chosen] or part.cases.other
                 end
+
                 render(body, args, locale, data, shown, out)
             end
         end
@@ -1624,18 +1275,23 @@ local message_count = 0
 --- @return string
 function M.message(locale, message, args)
     local parts = message_cache[message]
+
     if parts == nil then
         parts = compile_message(message)
+
         if message_count >= 1000 then
             message_cache = {}
             message_count = 0
         end
+
         message_cache[message] = parts
         message_count = message_count + 1
     end
+
     if #parts == 1 and type(parts[1]) == "string" then
         return parts[1]
     end
+
     locale = canonical(locale)
     local out = {}
     render(parts, args, locale, data_of(locale), nil, out)
@@ -1649,9 +1305,10 @@ I18n.__index = I18n
 
 local function flatten(into, prefix, messages)
     for key, value in pairs(messages) do
-        local name = prefix .. tostring(key)
+        local name = `$prefix$key`
+
         if type(value) == "table" then
-            flatten(into, name .. ".", value)
+            flatten(into, `$name.`, value)
         else
             into[name] = tostring(value)
         end
@@ -1674,31 +1331,37 @@ end
 --- @return table
 function M.new(options)
     local self = setmetatable({
-        default = canonical(options and options.default or "en"),
-        missing = options and options.missing,
+        default = canonical(options?.default or "en"),
+        missing = options?.missing,
         catalogs = {},
         compiled = {},
         chains = {},
     }, I18n)
-    if options and options.catalogs then
-        for locale, messages in pairs(options.catalogs) do
+
+    if catalogs = options?.catalogs then
+        for locale, messages in pairs(catalogs) do
             self:add(locale, messages)
         end
     end
+
     return self
 end
 
 function I18n:add(locale, messages)
     locale = canonical(locale)
+
     if type(messages) ~= "table" then
         error(`bad argument #2 to 'add' (table expected, got $(type(messages)))`, 2)
     end
+
     local catalog = self.catalogs[locale]
+
     if catalog == nil then
         catalog = {}
         self.catalogs[locale] = catalog
         self.chains = {}
     end
+
     flatten(catalog, "", messages)
     self.compiled[locale] = {}
     return self
@@ -1707,52 +1370,67 @@ end
 local ESCAPES = { n = "\n", t = "\t", ["\\"] = "\\" }
 
 local function unescape(c)
-    return ESCAPES[c] or "\\" .. c
+    return ESCAPES[c] or `\\$c`
 end
 
 local function decode_flat(text, path)
     local messages = {}
     local number = 0
+
     for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
         number = number + 1
         local line = raw:gsub("\r$", "")
+
         if not line:match("^%s*#") and line:match("%S") then
             local key, value = line:match("^%s*([^=%s][^=]-)%s*=%s*(.-)%s*$")
+
             if key == nil then
                 fail(`$path:$number: expected 'key = value'`)
             end
+
             messages[key] = value:gsub("\\(.)", unescape)
         end
     end
+
     return messages
 end
 
 function I18n:load(locale, path)
     local file, reason = io.open(path, "r")
+
     if file == nil then
         fail(`cannot read catalog '$path': $(tostring(reason))`)
     end
+
     local text = file:read("a")
     file:close()
     local messages
+
     if path:lower():match("%.json$") then
         local ok, value = catch fromjson(text)
+
         if not ok or type(value) ~= "table" then
-            fail(`invalid catalog '$path': $(ok and "a JSON object is expected" or tostring(value))`)
+            fail(
+                `invalid catalog '$path': $(ok and "a JSON object is expected" or tostring(value))`
+            )
         end
+
         messages = value
     else
         messages = decode_flat(text, path)
     end
+
     return self:add(locale, messages)
 end
 
 -- Returns the locales to search for a message, in order.
 local function chain_of(self, locale)
     local chain = self.chains[locale]
+
     if chain == nil then
         chain = {}
         local seen = {}
+
         for _, start in ipairs({ locale, self.default }) do
             for _, candidate in ipairs(parents(start)) do
                 if not seen[candidate] and self.catalogs[candidate] then
@@ -1761,24 +1439,28 @@ local function chain_of(self, locale)
                 end
             end
         end
+
         self.chains[locale] = chain
     end
+
     return chain
 end
 
 local function find(self, locale, key)
     for _, candidate in ipairs(chain_of(self, locale)) do
-        local source = self.catalogs[candidate][key]
-        if source ~= nil then
+        if source = self.catalogs[candidate][key] then
             local compiled = self.compiled[candidate]
             local parts = compiled[key]
+
             if parts == nil then
                 parts = compile_message(source)
                 compiled[key] = parts
             end
+
             return parts
         end
     end
+
     return nil
 end
 
@@ -1789,15 +1471,19 @@ end
 function I18n:format(locale, key, args)
     locale = canonical(locale)
     local parts = find(self, locale, key)
+
     if parts == nil then
         if self.missing then
             return self.missing(locale, key)
         end
+
         return key
     end
+
     if #parts == 1 and type(parts[1]) == "string" then
         return parts[1]
     end
+
     local out = {}
     render(parts, args, locale, data_of(locale), nil, out)
     return table.concat(out)
@@ -1805,6 +1491,7 @@ end
 
 function I18n:bind(locale)
     locale = canonical(locale)
+
     return function(key, args)
         return self:format(locale, key, args)
     end
@@ -1812,9 +1499,11 @@ end
 
 function I18n:locales()
     local list = {}
+
     for locale in pairs(self.catalogs) do
         list[#list + 1] = locale
     end
+
     table.sort(list)
     return list
 end
@@ -1842,34 +1531,42 @@ end
 function I18n:humanize(locale)
     locale = canonical(locale)
     local data = data_of(locale)
+
     local language = {
         number = function(n, decimals)
             return format_number(data, n, { max_decimals = decimals })
         end,
         unit = function(count, name, long)
-            local key = (long and "humanize.long." or "humanize.short.") .. name
+            local key = `humanize.$(long and "long" or "short").$name`
+
             if find(self, locale, key) then
                 return self:format(locale, key, { n = count })
             end
+
             return nil
         end,
     }
+
     if find(self, locale, "humanize.ago") and find(self, locale, "humanize.in") then
         language.relative = function(text, future)
             return self:format(locale, future and "humanize.in" or "humanize.ago", { text = text })
         end
     end
+
     if find(self, locale, "humanize.ordinal") then
         language.ordinal = function(n)
             return self:format(locale, "humanize.ordinal", { n = n })
         end
     end
+
     if find(self, locale, "humanize.now") then
         language.now = self:format(locale, "humanize.now")
     end
+
     if find(self, locale, "humanize.separator") then
         language.separator = self:format(locale, "humanize.separator")
     end
+
     return language
 end
 

@@ -1,7 +1,7 @@
-// Prints the locale tables of i18n.lus, read from the CLDR data that ships
-// with Node through the Intl API. Run `node tools/locales.js` and paste the
-// output over the block of i18n.lus that starts at "The data is generated
-// from CLDR" and ends before "A region reads what it leaves out".
+// Prints i18n/locales.lus, the locale tables read from the CLDR data that
+// ships with Node through the Intl API. Run
+// `node tools/locales.js > i18n/locales.lus`, then
+// `lus fmt --strict --write i18n/locales.lus`.
 const BASE=["en","fr","de","es","it","pt","nl","sv","pl","ru","uk","cs","ar","he","ja","zh","ko","tr","hi"];
 const REGIONS=["en-GB","en-IN","fr-CA","de-CH","es-MX","pt-PT","ar-EG"];
 const C="USD EUR GBP JPY CNY INR KRW RUB PLN CZK SEK NOK DKK TRY UAH ILS BRL CAD AUD NZD MXN CHF HKD SGD ZAR AED SAR EGP THB VND TWD PHP".split(" ");
@@ -114,7 +114,9 @@ const all={};for(const l of [...BASE,...REGIONS])all[l]=localeData(l);
 const def={};
 for(const c of C){const count={};for(const l of BASE){const s=all[l].symbols[c];count[s]=(count[s]||0)+1;}
  def[c]=Object.entries(count).sort((a,b)=>b[1]-a[1])[0][0];}
-const lines=[];
+const HEAD="-- The number symbols and the calendar names and patterns of each locale, as\n-- CLDR defines them. `node tools/locales.js` writes this file, which\n-- `lus fmt --strict --write` then formats. The module returns two tables.\n-- `SYMBOLS` gives the usual symbol of each currency. `LOCALES` gives the\n-- data of each locale by its canonical name.\n\nlocal function words(text)\n    local list = {}\n\n    for word in text:gmatch(\"[^|]+\") do\n        list[#list + 1] = word\n    end\n\n    return list\nend\n\n-- In a number template `#` stands for the digits and U+00A4 for the\n-- currency symbol. A date pattern uses the CLDR field letters. In a join\n-- template `{1}` is the date and `{0}` the time. A region lists only what\n-- differs from its language. The `symbols` of a locale give the currency\n-- symbols that differ there from `SYMBOLS`.\n";
+const TAIL="\n-- A region reads what it leaves out from its language.\nfor name, data in pairs(LOCALES) do\n    if language = name:match(\"^(%a+)-\") then\n        setmetatable(data, { __index = LOCALES[language] })\n    end\nend\n\nreturn { SYMBOLS = SYMBOLS, LOCALES = LOCALES }";
+const lines=[HEAD];
 lines.push("-- The data is generated from CLDR "+process.versions.cldr.replace(/\.0$/,"")+".");
 lines.push("local SYMBOLS = {");
 {let row="   ";for(const c of C){if(def[c]==c)continue;const item=" "+c+" = "+esc(def[c])+",";if(row.length+item.length>110){lines.push(row);row="   ";}row+=item;}lines.push(row);}
@@ -142,4 +144,5 @@ for(const l of [...BASE,...REGIONS]){
   }
   lines.push("}");
 }
+lines.push(TAIL);
 console.log(lines.join("\n"));

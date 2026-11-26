@@ -1,0 +1,818 @@
+-- The number symbols and the calendar names and patterns of each locale, as
+-- CLDR defines them. `node tools/locales.js` writes this file, which
+-- `lus fmt --strict --write` then formats. The module returns two tables.
+-- `SYMBOLS` gives the usual symbol of each currency. `LOCALES` gives the
+-- data of each locale by its canonical name.
+
+local function words(text)
+    local list = {}
+
+    for word in text:gmatch("[^|]+") do
+        list[#list + 1] = word
+    end
+
+    return list
+end
+
+-- In a number template `#` stands for the digits and U+00A4 for the
+-- currency symbol. A date pattern uses the CLDR field letters. In a join
+-- template `{1}` is the date and `{0}` the time. A region lists only what
+-- differs from its language. The `symbols` of a locale give the currency
+-- symbols that differ there from `SYMBOLS`.
+
+-- The data is generated from CLDR 48.
+local SYMBOLS = {
+    USD = "US$",
+    EUR = "\u{20ac}",
+    GBP = "\u{a3}",
+    JPY = "JP\u{a5}",
+    CNY = "CN\u{a5}",
+    INR = "\u{20b9}",
+    KRW = "\u{20a9}",
+    ILS = "\u{20aa}",
+    BRL = "R$",
+    CAD = "CA$",
+    AUD = "AU$",
+    NZD = "NZ$",
+    MXN = "MX$",
+    HKD = "HK$",
+    THB = "\u{e3f}",
+    VND = "\u{20ab}",
+    TWD = "NT$",
+}
+
+local LOCALES = {}
+
+LOCALES.en = {
+    decimal = ".",
+    group = ",",
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}#",
+    months = words(
+        "January|February|March|April|May|June|July|August|September|October|November|December"
+    ),
+    months_short = words("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"),
+    days = words("Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday"),
+    days_short = words("Sun|Mon|Tue|Wed|Thu|Fri|Sat"),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE, MMMM d, y",
+    long = "MMMM d, y",
+    medium = "MMM d, y",
+    short = "M/d/yy",
+    time_short = "h:mm a",
+    time_medium = "h:mm:ss a",
+    join_full = "{1} at {0}",
+    join_long = "{1} at {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = { USD = "$", JPY = "\u{a5}", AUD = "A$", THB = "THB", PHP = "\u{20b1}" },
+}
+LOCALES.fr = {
+    decimal = ",",
+    group = "\u{202f}",
+    minus = "-",
+    percent = "#\u{a0}%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "janvier|f\u{e9}vrier|mars|avril|mai|juin|juillet|ao\u{fb}t|septembre|octobre|novembre|d\u{e9}cembre"
+    ),
+    months_short = words(
+        "janv.|f\u{e9}vr.|mars|avr.|mai|juin|juil.|ao\u{fb}t|sept.|oct.|nov.|d\u{e9}c."
+    ),
+    days = words("dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi"),
+    days_short = words("dim.|lun.|mar.|mer.|jeu.|ven.|sam."),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "dd/MM/y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} \u{e0} {0}",
+    join_long = "{1} \u{e0} {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1} {0}",
+    symbols = {
+        USD = "$US",
+        GBP = "\u{a3}GB",
+        JPY = "JPY",
+        CNY = "CNY",
+        CAD = "$CA",
+        AUD = "$AU",
+        NZD = "$NZ",
+        MXN = "$MX",
+        HKD = "HKD",
+        SGD = "$SG",
+        THB = "THB",
+        TWD = "TWD",
+    },
+}
+LOCALES.de = {
+    decimal = ",",
+    group = ".",
+    minus = "-",
+    percent = "#\u{a0}%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "Januar|Februar|M\u{e4}rz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
+    ),
+    months_short = words("Jan.|Feb.|M\u{e4}rz|Apr.|Mai|Juni|Juli|Aug.|Sept.|Okt.|Nov.|Dez."),
+    days = words("Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag"),
+    days_short = words("So|Mo|Di|Mi|Do|Fr|Sa"),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE, d. MMMM y",
+    long = "d. MMMM y",
+    medium = "dd.MM.y",
+    short = "dd.MM.yy",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} um {0}",
+    join_long = "{1} um {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = { USD = "$", JPY = "\u{a5}" },
+}
+LOCALES.es = {
+    decimal = ",",
+    group = ".",
+    min_group = 2,
+    minus = "-",
+    percent = "#\u{a0}%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
+    ),
+    months_short = words("ene|feb|mar|abr|may|jun|jul|ago|sept|oct|nov|dic"),
+    days = words("domingo|lunes|martes|mi\u{e9}rcoles|jueves|viernes|s\u{e1}bado"),
+    days_short = words("dom|lun|mar|mi\u{e9}|jue|vie|s\u{e1}b"),
+    am = "a. m.",
+    pm = "p. m.",
+    full = "EEEE, d 'de' MMMM 'de' y",
+    long = "d 'de' MMMM 'de' y",
+    medium = "d MMM y",
+    short = "d/M/yy",
+    time_short = "H:mm",
+    time_medium = "H:mm:ss",
+    join_full = "{1}, {0}",
+    join_long = "{1} a las {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = {
+        GBP = "GBP",
+        JPY = "JPY",
+        CNY = "CNY",
+        INR = "INR",
+        KRW = "KRW",
+        ILS = "ILS",
+        BRL = "BRL",
+        CAD = "CAD",
+        AUD = "AUD",
+        NZD = "NZD",
+        MXN = "MXN",
+        HKD = "HKD",
+        TWD = "TWD",
+    },
+}
+LOCALES.it = {
+    decimal = ",",
+    group = ".",
+    min_group = 2,
+    minus = "-",
+    percent = "#%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre"
+    ),
+    months_short = words("gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic"),
+    days = words(
+        "domenica|luned\u{ec}|marted\u{ec}|mercoled\u{ec}|gioved\u{ec}|venerd\u{ec}|sabato"
+    ),
+    days_short = words("dom|lun|mar|mer|gio|ven|sab"),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "dd/MM/yy",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} alle ore {0}",
+    join_long = "{1} alle ore {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = {
+        USD = "USD",
+        JPY = "JPY",
+        INR = "INR",
+        KRW = "KRW",
+        BRL = "BRL",
+        AUD = "A$",
+        MXN = "MXN",
+        HKD = "HKD",
+        VND = "VND",
+        TWD = "TWD",
+        PHP = "\u{20b1}",
+    },
+}
+LOCALES.pt = {
+    decimal = ",",
+    group = ".",
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}\u{a0}#",
+    months = words(
+        "janeiro|fevereiro|mar\u{e7}o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"
+    ),
+    months_short = words("jan.|fev.|mar.|abr.|mai.|jun.|jul.|ago.|set.|out.|nov.|dez."),
+    days = words(
+        "domingo|segunda-feira|ter\u{e7}a-feira|quarta-feira|quinta-feira|sexta-feira|s\u{e1}bado"
+    ),
+    days_short = words("dom.|seg.|ter.|qua.|qui.|sex.|s\u{e1}b."),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE, d 'de' MMMM 'de' y",
+    long = "d 'de' MMMM 'de' y",
+    medium = "d 'de' MMM 'de' y",
+    short = "dd/MM/y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} \u{e0}s {0}",
+    join_long = "{1} \u{e0}s {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+}
+LOCALES.nl = {
+    decimal = ",",
+    group = ".",
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}\u{a0}#",
+    currency_negative = "\u{a4}\u{a0}-#",
+    months = words(
+        "januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december"
+    ),
+    months_short = words("jan|feb|mrt|apr|mei|jun|jul|aug|sep|okt|nov|dec"),
+    days = words("zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag"),
+    days_short = words("zo|ma|di|wo|do|vr|za"),
+    am = "a.m.",
+    pm = "p.m.",
+    full = "EEEE d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "dd-MM-y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} om {0}",
+    join_long = "{1} om {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = { CAD = "C$" },
+}
+LOCALES.sv = {
+    decimal = ",",
+    group = "\u{a0}",
+    minus = "\u{2212}",
+    percent = "#\u{a0}%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december"
+    ),
+    months_short = words("jan.|feb.|mars|apr.|maj|juni|juli|aug.|sep.|okt.|nov.|dec."),
+    days = words("s\u{f6}ndag|m\u{e5}ndag|tisdag|onsdag|torsdag|fredag|l\u{f6}rdag"),
+    days_short = words("s\u{f6}n|m\u{e5}n|tis|ons|tors|fre|l\u{f6}r"),
+    am = "fm",
+    pm = "em",
+    full = "EEEE d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "y-MM-dd",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} kl. {0}",
+    join_long = "{1} kl. {0}",
+    join_medium = "{1} {0}",
+    join_short = "{1} {0}",
+    symbols = {
+        GBP = "GBP",
+        JPY = "JPY",
+        CNY = "CNY",
+        INR = "INR",
+        KRW = "KRW",
+        SEK = "kr",
+        NOK = "Nkr",
+        DKK = "Dkr",
+        BRL = "BR$",
+        AUD = "AUD",
+        NZD = "NZD",
+        HKD = "HKD",
+        EGP = "EG\u{a3}",
+        THB = "THB",
+        VND = "VND",
+        TWD = "TWD",
+    },
+}
+LOCALES.pl = {
+    decimal = ",",
+    group = "\u{a0}",
+    min_group = 2,
+    minus = "-",
+    percent = "#%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrze\u{15b}nia|pa\u{17a}dziernika|listopada|grudnia"
+    ),
+    months_short = words("sty|lut|mar|kwi|maj|cze|lip|sie|wrz|pa\u{17a}|lis|gru"),
+    days = words("niedziela|poniedzia\u{142}ek|wtorek|\u{15b}roda|czwartek|pi\u{105}tek|sobota"),
+    days_short = words("niedz.|pon.|wt.|\u{15b}r.|czw.|pt.|sob."),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE, d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "d.MM.y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} {0}",
+    join_long = "{1} {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = {
+        USD = "USD",
+        GBP = "GBP",
+        JPY = "JPY",
+        CNY = "CNY",
+        INR = "INR",
+        KRW = "KRW",
+        PLN = "z\u{142}",
+        ILS = "ILS",
+        CAD = "CAD",
+        AUD = "AUD",
+        NZD = "NZD",
+        MXN = "MXN",
+        HKD = "HKD",
+        THB = "THB",
+        VND = "VND",
+        TWD = "TWD",
+    },
+}
+LOCALES.ru = {
+    decimal = ",",
+    group = "\u{a0}",
+    minus = "-",
+    percent = "#\u{a0}%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "\u{44f}\u{43d}\u{432}\u{430}\u{440}\u{44f}|\u{444}\u{435}\u{432}\u{440}\u{430}\u{43b}\u{44f}|\u{43c}\u{430}\u{440}\u{442}\u{430}|\u{430}\u{43f}\u{440}\u{435}\u{43b}\u{44f}|\u{43c}\u{430}\u{44f}|\u{438}\u{44e}\u{43d}\u{44f}|\u{438}\u{44e}\u{43b}\u{44f}|\u{430}\u{432}\u{433}\u{443}\u{441}\u{442}\u{430}|\u{441}\u{435}\u{43d}\u{442}\u{44f}\u{431}\u{440}\u{44f}|\u{43e}\u{43a}\u{442}\u{44f}\u{431}\u{440}\u{44f}|\u{43d}\u{43e}\u{44f}\u{431}\u{440}\u{44f}|\u{434}\u{435}\u{43a}\u{430}\u{431}\u{440}\u{44f}"
+    ),
+    months_short = words(
+        "\u{44f}\u{43d}\u{432}.|\u{444}\u{435}\u{432}\u{440}.|\u{43c}\u{430}\u{440}.|\u{430}\u{43f}\u{440}.|\u{43c}\u{430}\u{44f}|\u{438}\u{44e}\u{43d}.|\u{438}\u{44e}\u{43b}.|\u{430}\u{432}\u{433}.|\u{441}\u{435}\u{43d}\u{442}.|\u{43e}\u{43a}\u{442}.|\u{43d}\u{43e}\u{44f}\u{431}.|\u{434}\u{435}\u{43a}."
+    ),
+    days = words(
+        "\u{432}\u{43e}\u{441}\u{43a}\u{440}\u{435}\u{441}\u{435}\u{43d}\u{44c}\u{435}|\u{43f}\u{43e}\u{43d}\u{435}\u{434}\u{435}\u{43b}\u{44c}\u{43d}\u{438}\u{43a}|\u{432}\u{442}\u{43e}\u{440}\u{43d}\u{438}\u{43a}|\u{441}\u{440}\u{435}\u{434}\u{430}|\u{447}\u{435}\u{442}\u{432}\u{435}\u{440}\u{433}|\u{43f}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{430}|\u{441}\u{443}\u{431}\u{431}\u{43e}\u{442}\u{430}"
+    ),
+    days_short = words(
+        "\u{432}\u{441}|\u{43f}\u{43d}|\u{432}\u{442}|\u{441}\u{440}|\u{447}\u{442}|\u{43f}\u{442}|\u{441}\u{431}"
+    ),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE, d MMMM y \u{433}.",
+    long = "d MMMM y \u{433}.",
+    medium = "d MMM y \u{433}.",
+    short = "dd.MM.y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} \u{432} {0}",
+    join_long = "{1} \u{432} {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = { USD = "$", JPY = "\u{a5}", RUB = "\u{20bd}", UAH = "\u{20b4}", AUD = "A$" },
+}
+LOCALES.uk = {
+    decimal = ",",
+    group = "\u{a0}",
+    minus = "-",
+    percent = "#%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "\u{441}\u{456}\u{447}\u{43d}\u{44f}|\u{43b}\u{44e}\u{442}\u{43e}\u{433}\u{43e}|\u{431}\u{435}\u{440}\u{435}\u{437}\u{43d}\u{44f}|\u{43a}\u{432}\u{456}\u{442}\u{43d}\u{44f}|\u{442}\u{440}\u{430}\u{432}\u{43d}\u{44f}|\u{447}\u{435}\u{440}\u{432}\u{43d}\u{44f}|\u{43b}\u{438}\u{43f}\u{43d}\u{44f}|\u{441}\u{435}\u{440}\u{43f}\u{43d}\u{44f}|\u{432}\u{435}\u{440}\u{435}\u{441}\u{43d}\u{44f}|\u{436}\u{43e}\u{432}\u{442}\u{43d}\u{44f}|\u{43b}\u{438}\u{441}\u{442}\u{43e}\u{43f}\u{430}\u{434}\u{430}|\u{433}\u{440}\u{443}\u{434}\u{43d}\u{44f}"
+    ),
+    months_short = words(
+        "\u{441}\u{456}\u{447}.|\u{43b}\u{44e}\u{442}.|\u{431}\u{435}\u{440}.|\u{43a}\u{432}\u{456}\u{442}.|\u{442}\u{440}\u{430}\u{432}.|\u{447}\u{435}\u{440}\u{432}.|\u{43b}\u{438}\u{43f}.|\u{441}\u{435}\u{440}\u{43f}.|\u{432}\u{435}\u{440}.|\u{436}\u{43e}\u{432}\u{442}.|\u{43b}\u{438}\u{441}\u{442}.|\u{433}\u{440}\u{443}\u{434}."
+    ),
+    days = words(
+        "\u{43d}\u{435}\u{434}\u{456}\u{43b}\u{44f}|\u{43f}\u{43e}\u{43d}\u{435}\u{434}\u{456}\u{43b}\u{43e}\u{43a}|\u{432}\u{456}\u{432}\u{442}\u{43e}\u{440}\u{43e}\u{43a}|\u{441}\u{435}\u{440}\u{435}\u{434}\u{430}|\u{447}\u{435}\u{442}\u{432}\u{435}\u{440}|\u{43f}\u{2bc}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{44f}|\u{441}\u{443}\u{431}\u{43e}\u{442}\u{430}"
+    ),
+    days_short = words(
+        "\u{43d}\u{434}|\u{43f}\u{43d}|\u{432}\u{442}|\u{441}\u{440}|\u{447}\u{442}|\u{43f}\u{442}|\u{441}\u{431}"
+    ),
+    am = "\u{434}\u{43f}",
+    pm = "\u{43f}\u{43f}",
+    full = "EEEE, d MMMM y \u{440}.",
+    long = "d MMMM y \u{440}.",
+    medium = "d MMM y \u{440}.",
+    short = "dd.MM.yy",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} \u{43e} {0}",
+    join_long = "{1} \u{43e} {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = {
+        USD = "USD",
+        EUR = "EUR",
+        GBP = "GBP",
+        JPY = "\u{a5}",
+        CNY = "CNY",
+        INR = "INR",
+        KRW = "KRW",
+        UAH = "\u{20b4}",
+        ILS = "ILS",
+        BRL = "BRL",
+        CAD = "CAD",
+        AUD = "AUD",
+        NZD = "NZD",
+        MXN = "MXN",
+        HKD = "HKD",
+        THB = "THB",
+        VND = "VND",
+        TWD = "TWD",
+    },
+}
+LOCALES.cs = {
+    decimal = ",",
+    group = "\u{a0}",
+    minus = "-",
+    percent = "#\u{a0}%",
+    currency = "#\u{a0}\u{a4}",
+    months = words(
+        "ledna|\u{fa}nora|b\u{159}ezna|dubna|kv\u{11b}tna|\u{10d}ervna|\u{10d}ervence|srpna|z\u{e1}\u{159}\u{ed}|\u{159}\u{ed}jna|listopadu|prosince"
+    ),
+    months_short = words(
+        "led|\u{fa}no|b\u{159}e|dub|kv\u{11b}|\u{10d}vn|\u{10d}vc|srp|z\u{e1}\u{159}|\u{159}\u{ed}j|lis|pro"
+    ),
+    days = words(
+        "ned\u{11b}le|pond\u{11b}l\u{ed}|\u{fa}ter\u{fd}|st\u{159}eda|\u{10d}tvrtek|p\u{e1}tek|sobota"
+    ),
+    days_short = words("ne|po|\u{fa}t|st|\u{10d}t|p\u{e1}|so"),
+    am = "dop.",
+    pm = "odp.",
+    full = "EEEE d. MMMM y",
+    long = "d. MMMM y",
+    medium = "d. M. y",
+    short = "dd.MM.yy",
+    time_short = "H:mm",
+    time_medium = "H:mm:ss",
+    join_full = "{1} v {0}",
+    join_long = "{1} v {0}",
+    join_medium = "{1} {0}",
+    join_short = "{1} {0}",
+    symbols = { INR = "INR", CZK = "K\u{10d}", ILS = "ILS", THB = "THB", VND = "VND" },
+}
+LOCALES.ar = {
+    decimal = ".",
+    group = ",",
+    minus = "\u{200e}-",
+    percent = "#\u{200e}%\u{200e}",
+    percent_negative = "\u{200e}-#\u{200e}%\u{200e}",
+    currency = "\u{200f}#\u{a0}\u{a4}",
+    currency_negative = "\u{200f}\u{200e}-#\u{a0}\u{a4}",
+    months = words(
+        "\u{64a}\u{646}\u{627}\u{64a}\u{631}|\u{641}\u{628}\u{631}\u{627}\u{64a}\u{631}|\u{645}\u{627}\u{631}\u{633}|\u{623}\u{628}\u{631}\u{64a}\u{644}|\u{645}\u{627}\u{64a}\u{648}|\u{64a}\u{648}\u{646}\u{64a}\u{648}|\u{64a}\u{648}\u{644}\u{64a}\u{648}|\u{623}\u{63a}\u{633}\u{637}\u{633}|\u{633}\u{628}\u{62a}\u{645}\u{628}\u{631}|\u{623}\u{643}\u{62a}\u{648}\u{628}\u{631}|\u{646}\u{648}\u{641}\u{645}\u{628}\u{631}|\u{62f}\u{64a}\u{633}\u{645}\u{628}\u{631}"
+    ),
+    months_short = words(
+        "\u{64a}\u{646}\u{627}\u{64a}\u{631}|\u{641}\u{628}\u{631}\u{627}\u{64a}\u{631}|\u{645}\u{627}\u{631}\u{633}|\u{623}\u{628}\u{631}\u{64a}\u{644}|\u{645}\u{627}\u{64a}\u{648}|\u{64a}\u{648}\u{646}\u{64a}\u{648}|\u{64a}\u{648}\u{644}\u{64a}\u{648}|\u{623}\u{63a}\u{633}\u{637}\u{633}|\u{633}\u{628}\u{62a}\u{645}\u{628}\u{631}|\u{623}\u{643}\u{62a}\u{648}\u{628}\u{631}|\u{646}\u{648}\u{641}\u{645}\u{628}\u{631}|\u{62f}\u{64a}\u{633}\u{645}\u{628}\u{631}"
+    ),
+    days = words(
+        "\u{627}\u{644}\u{623}\u{62d}\u{62f}|\u{627}\u{644}\u{627}\u{62b}\u{646}\u{64a}\u{646}|\u{627}\u{644}\u{62b}\u{644}\u{627}\u{62b}\u{627}\u{621}|\u{627}\u{644}\u{623}\u{631}\u{628}\u{639}\u{627}\u{621}|\u{627}\u{644}\u{62e}\u{645}\u{64a}\u{633}|\u{627}\u{644}\u{62c}\u{645}\u{639}\u{629}|\u{627}\u{644}\u{633}\u{628}\u{62a}"
+    ),
+    days_short = words(
+        "\u{627}\u{644}\u{623}\u{62d}\u{62f}|\u{627}\u{644}\u{627}\u{62b}\u{646}\u{64a}\u{646}|\u{627}\u{644}\u{62b}\u{644}\u{627}\u{62b}\u{627}\u{621}|\u{627}\u{644}\u{623}\u{631}\u{628}\u{639}\u{627}\u{621}|\u{627}\u{644}\u{62e}\u{645}\u{64a}\u{633}|\u{627}\u{644}\u{62c}\u{645}\u{639}\u{629}|\u{627}\u{644}\u{633}\u{628}\u{62a}"
+    ),
+    am = "\u{635}",
+    pm = "\u{645}",
+    full = "EEEE\u{60c} d MMMM y",
+    long = "d MMMM y",
+    medium = "dd\u{200f}/MM\u{200f}/y",
+    short = "d\u{200f}/M\u{200f}/y",
+    time_short = "h:mm a",
+    time_medium = "h:mm:ss a",
+    join_full = "{1} \u{641}\u{64a} {0}",
+    join_long = "{1} \u{641}\u{64a} {0}",
+    join_medium = "{1}\u{60c} {0}",
+    join_short = "{1}\u{60c} {0}",
+    symbols = {
+        GBP = "UK\u{a3}",
+        AED = "\u{62f}.\u{625}.\u{200f}",
+        SAR = "\u{631}.\u{633}.\u{200f}",
+        EGP = "\u{62c}.\u{645}.\u{200f}",
+    },
+}
+LOCALES.he = {
+    decimal = ".",
+    group = ",",
+    minus = "\u{200e}-",
+    percent = "#%",
+    percent_negative = "\u{200e}-#%",
+    currency = "\u{200f}#\u{a0}\u{200f}\u{a4}",
+    currency_negative = "\u{200f}\u{200e}-#\u{a0}\u{200f}\u{a4}",
+    months = words(
+        "\u{5d9}\u{5e0}\u{5d5}\u{5d0}\u{5e8}|\u{5e4}\u{5d1}\u{5e8}\u{5d5}\u{5d0}\u{5e8}|\u{5de}\u{5e8}\u{5e5}|\u{5d0}\u{5e4}\u{5e8}\u{5d9}\u{5dc}|\u{5de}\u{5d0}\u{5d9}|\u{5d9}\u{5d5}\u{5e0}\u{5d9}|\u{5d9}\u{5d5}\u{5dc}\u{5d9}|\u{5d0}\u{5d5}\u{5d2}\u{5d5}\u{5e1}\u{5d8}|\u{5e1}\u{5e4}\u{5d8}\u{5de}\u{5d1}\u{5e8}|\u{5d0}\u{5d5}\u{5e7}\u{5d8}\u{5d5}\u{5d1}\u{5e8}|\u{5e0}\u{5d5}\u{5d1}\u{5de}\u{5d1}\u{5e8}|\u{5d3}\u{5e6}\u{5de}\u{5d1}\u{5e8}"
+    ),
+    months_short = words(
+        "\u{5d9}\u{5e0}\u{5d5}\u{5f3}|\u{5e4}\u{5d1}\u{5e8}\u{5f3}|\u{5de}\u{5e8}\u{5e5}|\u{5d0}\u{5e4}\u{5e8}\u{5f3}|\u{5de}\u{5d0}\u{5d9}|\u{5d9}\u{5d5}\u{5e0}\u{5d9}|\u{5d9}\u{5d5}\u{5dc}\u{5d9}|\u{5d0}\u{5d5}\u{5d2}\u{5f3}|\u{5e1}\u{5e4}\u{5d8}\u{5f3}|\u{5d0}\u{5d5}\u{5e7}\u{5f3}|\u{5e0}\u{5d5}\u{5d1}\u{5f3}|\u{5d3}\u{5e6}\u{5de}\u{5f3}"
+    ),
+    days = words(
+        "\u{5d9}\u{5d5}\u{5dd} \u{5e8}\u{5d0}\u{5e9}\u{5d5}\u{5df}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5e0}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5dc}\u{5d9}\u{5e9}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e8}\u{5d1}\u{5d9}\u{5e2}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5d7}\u{5de}\u{5d9}\u{5e9}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5d9}\u{5e9}\u{5d9}|\u{5d9}\u{5d5}\u{5dd} \u{5e9}\u{5d1}\u{5ea}"
+    ),
+    days_short = words(
+        "\u{5d9}\u{5d5}\u{5dd} \u{5d0}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d1}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d2}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d3}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d4}\u{5f3}|\u{5d9}\u{5d5}\u{5dd} \u{5d5}\u{5f3}|\u{5e9}\u{5d1}\u{5ea}"
+    ),
+    am = "AM",
+    pm = "PM",
+    full = "EEEE, d \u{5d1}MMMM y",
+    long = "d \u{5d1}MMMM y",
+    medium = "d \u{5d1}MMM y",
+    short = "d.M.y",
+    time_short = "H:mm",
+    time_medium = "H:mm:ss",
+    join_full = "{1} \u{5d1}\u{5e9}\u{5e2}\u{5d4} {0}",
+    join_long = "{1} \u{5d1}\u{5e9}\u{5e2}\u{5d4} {0}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = { USD = "$", JPY = "\u{a5}", CNY = "\u{200e}CN\u{a5}\u{200e}", AUD = "A$" },
+}
+LOCALES.ja = {
+    decimal = ".",
+    group = ",",
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}#",
+    months = words(
+        "1\u{6708}|2\u{6708}|3\u{6708}|4\u{6708}|5\u{6708}|6\u{6708}|7\u{6708}|8\u{6708}|9\u{6708}|10\u{6708}|11\u{6708}|12\u{6708}"
+    ),
+    months_short = words(
+        "1\u{6708}|2\u{6708}|3\u{6708}|4\u{6708}|5\u{6708}|6\u{6708}|7\u{6708}|8\u{6708}|9\u{6708}|10\u{6708}|11\u{6708}|12\u{6708}"
+    ),
+    days = words(
+        "\u{65e5}\u{66dc}\u{65e5}|\u{6708}\u{66dc}\u{65e5}|\u{706b}\u{66dc}\u{65e5}|\u{6c34}\u{66dc}\u{65e5}|\u{6728}\u{66dc}\u{65e5}|\u{91d1}\u{66dc}\u{65e5}|\u{571f}\u{66dc}\u{65e5}"
+    ),
+    days_short = words("\u{65e5}|\u{6708}|\u{706b}|\u{6c34}|\u{6728}|\u{91d1}|\u{571f}"),
+    am = "\u{5348}\u{524d}",
+    pm = "\u{5348}\u{5f8c}",
+    full = "y\u{5e74}M\u{6708}d\u{65e5}EEEE",
+    long = "y\u{5e74}M\u{6708}d\u{65e5}",
+    medium = "y/MM/dd",
+    short = "y/MM/dd",
+    time_short = "H:mm",
+    time_medium = "H:mm:ss",
+    join_full = "{1} {0}",
+    join_long = "{1} {0}",
+    join_medium = "{1} {0}",
+    join_short = "{1} {0}",
+    symbols = { USD = "$", JPY = "\u{ffe5}", CNY = "\u{5143}", AUD = "A$", THB = "THB" },
+}
+LOCALES.zh = {
+    decimal = ".",
+    group = ",",
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}#",
+    months = words(
+        "\u{4e00}\u{6708}|\u{4e8c}\u{6708}|\u{4e09}\u{6708}|\u{56db}\u{6708}|\u{4e94}\u{6708}|\u{516d}\u{6708}|\u{4e03}\u{6708}|\u{516b}\u{6708}|\u{4e5d}\u{6708}|\u{5341}\u{6708}|\u{5341}\u{4e00}\u{6708}|\u{5341}\u{4e8c}\u{6708}"
+    ),
+    months_short = words(
+        "1\u{6708}|2\u{6708}|3\u{6708}|4\u{6708}|5\u{6708}|6\u{6708}|7\u{6708}|8\u{6708}|9\u{6708}|10\u{6708}|11\u{6708}|12\u{6708}"
+    ),
+    days = words(
+        "\u{661f}\u{671f}\u{65e5}|\u{661f}\u{671f}\u{4e00}|\u{661f}\u{671f}\u{4e8c}|\u{661f}\u{671f}\u{4e09}|\u{661f}\u{671f}\u{56db}|\u{661f}\u{671f}\u{4e94}|\u{661f}\u{671f}\u{516d}"
+    ),
+    days_short = words(
+        "\u{5468}\u{65e5}|\u{5468}\u{4e00}|\u{5468}\u{4e8c}|\u{5468}\u{4e09}|\u{5468}\u{56db}|\u{5468}\u{4e94}|\u{5468}\u{516d}"
+    ),
+    am = "\u{4e0a}\u{5348}",
+    pm = "\u{4e0b}\u{5348}",
+    full = "y\u{5e74}M\u{6708}d\u{65e5}EEEE",
+    long = "y\u{5e74}M\u{6708}d\u{65e5}",
+    medium = "y\u{5e74}M\u{6708}d\u{65e5}",
+    short = "y/M/d",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} {0}",
+    join_long = "{1} {0}",
+    join_medium = "{1} {0}",
+    join_short = "{1} {0}",
+    symbols = { CNY = "\u{a5}", THB = "THB" },
+}
+LOCALES.ko = {
+    decimal = ".",
+    group = ",",
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}#",
+    months = words(
+        "1\u{c6d4}|2\u{c6d4}|3\u{c6d4}|4\u{c6d4}|5\u{c6d4}|6\u{c6d4}|7\u{c6d4}|8\u{c6d4}|9\u{c6d4}|10\u{c6d4}|11\u{c6d4}|12\u{c6d4}"
+    ),
+    months_short = words(
+        "1\u{c6d4}|2\u{c6d4}|3\u{c6d4}|4\u{c6d4}|5\u{c6d4}|6\u{c6d4}|7\u{c6d4}|8\u{c6d4}|9\u{c6d4}|10\u{c6d4}|11\u{c6d4}|12\u{c6d4}"
+    ),
+    days = words(
+        "\u{c77c}\u{c694}\u{c77c}|\u{c6d4}\u{c694}\u{c77c}|\u{d654}\u{c694}\u{c77c}|\u{c218}\u{c694}\u{c77c}|\u{baa9}\u{c694}\u{c77c}|\u{ae08}\u{c694}\u{c77c}|\u{d1a0}\u{c694}\u{c77c}"
+    ),
+    days_short = words("\u{c77c}|\u{c6d4}|\u{d654}|\u{c218}|\u{baa9}|\u{ae08}|\u{d1a0}"),
+    am = "\u{c624}\u{c804}",
+    pm = "\u{c624}\u{d6c4}",
+    full = "y\u{b144} MMMM d\u{c77c} EEEE",
+    long = "y\u{b144} MMMM d\u{c77c}",
+    medium = "y. M. d.",
+    short = "yy. M. d.",
+    time_short = "a h:mm",
+    time_medium = "a h:mm:ss",
+    join_full = "{1} {0}",
+    join_long = "{1} {0}",
+    join_medium = "{1} {0}",
+    join_short = "{1} {0}",
+    symbols = { THB = "THB" },
+}
+LOCALES.tr = {
+    decimal = ",",
+    group = ".",
+    minus = "-",
+    percent = "%#",
+    currency = "\u{a4}#",
+    months = words(
+        "Ocak|\u{15e}ubat|Mart|Nisan|May\u{131}s|Haziran|Temmuz|A\u{11f}ustos|Eyl\u{fc}l|Ekim|Kas\u{131}m|Aral\u{131}k"
+    ),
+    months_short = words("Oca|\u{15e}ub|Mar|Nis|May|Haz|Tem|A\u{11f}u|Eyl|Eki|Kas|Ara"),
+    days = words("Pazar|Pazartesi|Sal\u{131}|\u{c7}ar\u{15f}amba|Per\u{15f}embe|Cuma|Cumartesi"),
+    days_short = words("Paz|Pzt|Sal|\u{c7}ar|Per|Cum|Cmt"),
+    am = "\u{d6}\u{d6}",
+    pm = "\u{d6}S",
+    full = "d MMMM y EEEE",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "d.MM.y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    join_full = "{1} {0}",
+    join_long = "{1} {0}",
+    join_medium = "{1} {0}",
+    join_short = "{1} {0}",
+    symbols = { USD = "$", JPY = "\u{a5}", TRY = "\u{20ba}" },
+}
+LOCALES.hi = {
+    decimal = ".",
+    group = ",",
+    indian = true,
+    minus = "-",
+    percent = "#%",
+    currency = "\u{a4}#",
+    months = words(
+        "\u{91c}\u{928}\u{935}\u{930}\u{940}|\u{92b}\u{93c}\u{930}\u{935}\u{930}\u{940}|\u{92e}\u{93e}\u{930}\u{94d}\u{91a}|\u{905}\u{92a}\u{94d}\u{930}\u{948}\u{932}|\u{92e}\u{908}|\u{91c}\u{942}\u{928}|\u{91c}\u{941}\u{932}\u{93e}\u{908}|\u{905}\u{917}\u{938}\u{94d}\u{924}|\u{938}\u{93f}\u{924}\u{902}\u{92c}\u{930}|\u{905}\u{915}\u{94d}\u{91f}\u{942}\u{92c}\u{930}|\u{928}\u{935}\u{902}\u{92c}\u{930}|\u{926}\u{93f}\u{938}\u{902}\u{92c}\u{930}"
+    ),
+    months_short = words(
+        "\u{91c}\u{928}\u{970}|\u{92b}\u{93c}\u{930}\u{970}|\u{92e}\u{93e}\u{930}\u{94d}\u{91a}|\u{905}\u{92a}\u{94d}\u{930}\u{948}\u{932}|\u{92e}\u{908}|\u{91c}\u{942}\u{928}|\u{91c}\u{941}\u{932}\u{970}|\u{905}\u{917}\u{970}|\u{938}\u{93f}\u{924}\u{970}|\u{905}\u{915}\u{94d}\u{91f}\u{942}\u{970}|\u{928}\u{935}\u{970}|\u{926}\u{93f}\u{938}\u{970}"
+    ),
+    days = words(
+        "\u{930}\u{935}\u{93f}\u{935}\u{93e}\u{930}|\u{938}\u{94b}\u{92e}\u{935}\u{93e}\u{930}|\u{92e}\u{902}\u{917}\u{932}\u{935}\u{93e}\u{930}|\u{92c}\u{941}\u{927}\u{935}\u{93e}\u{930}|\u{917}\u{941}\u{930}\u{941}\u{935}\u{93e}\u{930}|\u{936}\u{941}\u{915}\u{94d}\u{930}\u{935}\u{93e}\u{930}|\u{936}\u{928}\u{93f}\u{935}\u{93e}\u{930}"
+    ),
+    days_short = words(
+        "\u{930}\u{935}\u{93f}|\u{938}\u{94b}\u{92e}|\u{92e}\u{902}\u{917}\u{932}|\u{92c}\u{941}\u{927}|\u{917}\u{941}\u{930}\u{941}|\u{936}\u{941}\u{915}\u{94d}\u{930}|\u{936}\u{928}\u{93f}"
+    ),
+    am = "am",
+    pm = "pm",
+    full = "EEEE, d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "d/M/yy",
+    time_short = "h:mm a",
+    time_medium = "h:mm:ss a",
+    join_full = "{1} \u{915}\u{94b} {0} \u{92c}\u{91c}\u{947}",
+    join_long = "{1} \u{915}\u{94b} {0} \u{92c}\u{91c}\u{947}",
+    join_medium = "{1}, {0}",
+    join_short = "{1}, {0}",
+    symbols = { USD = "$", AUD = "A$" },
+}
+LOCALES["en-GB"] = {
+    months_short = words("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec"),
+    am = "am",
+    pm = "pm",
+    full = "EEEE, d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "dd/MM/y",
+    time_short = "HH:mm",
+    time_medium = "HH:mm:ss",
+    symbols = { AUD = "A$", THB = "THB", PHP = "\u{20b1}" },
+}
+LOCALES["en-IN"] = {
+    indian = true,
+    months_short = words("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec"),
+    am = "am",
+    pm = "pm",
+    full = "EEEE, d MMMM y",
+    long = "d MMMM y",
+    medium = "d MMM y",
+    short = "dd/MM/yy",
+    symbols = { USD = "$", AUD = "A$", THB = "THB", PHP = "\u{20b1}" },
+}
+LOCALES["fr-CA"] = {
+    group = "\u{a0}",
+    months_short = words(
+        "janv.|f\u{e9}vr.|mars|avr.|mai|juin|juill.|ao\u{fb}t|sept.|oct.|nov.|d\u{e9}c."
+    ),
+    am = "a.m.",
+    pm = "p.m.",
+    short = "y-MM-dd",
+    time_short = "HH 'h' mm",
+    time_medium = "HH 'h' mm 'min' ss 's'",
+    symbols = {
+        USD = "$\u{a0}US",
+        JPY = "\u{a5}",
+        INR = "INR",
+        KRW = "KRW",
+        ILS = "ILS",
+        CAD = "$",
+        AUD = "$\u{a0}AU",
+        NZD = "$\u{a0}NZ",
+        MXN = "MXN",
+        HKD = "$\u{a0}HK",
+        SGD = "$\u{a0}SG",
+        THB = "THB",
+        VND = "VND",
+        TWD = "TWD",
+    },
+}
+LOCALES["de-CH"] = {
+    decimal = ".",
+    group = "'",
+    percent = "#%",
+    currency = "\u{a4}\u{a0}#",
+    currency_negative = "\u{a4}-#",
+    symbols = { USD = "$", EUR = "EUR", JPY = "\u{a5}" },
+}
+LOCALES["es-MX"] = {
+    decimal = ".",
+    group = ",",
+    min_group = false,
+    percent = "#%",
+    currency = "\u{a4}#",
+    months_short = words("ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic"),
+    am = "a.m.",
+    pm = "p.m.",
+    short = "dd/MM/yy",
+    time_short = "h:mm a",
+    time_medium = "h:mm:ss a",
+    symbols = {
+        USD = "USD",
+        EUR = "EUR",
+        GBP = "GBP",
+        JPY = "JPY",
+        CNY = "CNY",
+        INR = "INR",
+        KRW = "KRW",
+        ILS = "ILS",
+        BRL = "BRL",
+        CAD = "CAD",
+        AUD = "AUD",
+        NZD = "NZD",
+        MXN = "$",
+        HKD = "HKD",
+        THB = "THB",
+        VND = "VND",
+        TWD = "TWD",
+    },
+}
+LOCALES["pt-PT"] = {
+    group = "\u{a0}",
+    min_group = 2,
+    currency = "#\u{a0}\u{a4}",
+    days_short = words("domingo|segunda|ter\u{e7}a|quarta|quinta|sexta|s\u{e1}bado"),
+    am = "a.m.",
+    pm = "p.m.",
+    medium = "dd/MM/y",
+    short = "dd/MM/yy",
+}
+LOCALES["ar-EG"] = {
+    decimal = "\u{66b}",
+    group = "\u{66c}",
+    minus = "\u{61c}-",
+    digits = words(
+        "\u{660}|\u{661}|\u{662}|\u{663}|\u{664}|\u{665}|\u{666}|\u{667}|\u{668}|\u{669}"
+    ),
+    percent = "#\u{66a}\u{61c}",
+    percent_negative = "\u{61c}-#\u{66a}\u{61c}",
+    currency_negative = "\u{61c}-\u{200f}#\u{a0}\u{a4}",
+}
+
+-- A region reads what it leaves out from its language.
+for name, data in pairs(LOCALES) do
+    if language = name:match("^(%a+)-") then
+        setmetatable(data, { __index = LOCALES[language] })
+    end
+end
+
+return { SYMBOLS = SYMBOLS, LOCALES = LOCALES }
